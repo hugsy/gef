@@ -130,9 +130,12 @@ except ImportError:
 GDB_MIN_VERSION: tuple[int, int] = (10, 0)
 PYTHON_MIN_VERSION: tuple[int, int] = (3, 10)
 PYTHON_VERSION: tuple[int, int] = sys.version_info[0:2]
-GDB_VERSION: tuple[int, int] = tuple(
-    map(int, re.search(r"(\d+)[^\d]+(\d+)", gdb.VERSION).groups())
-)  # type:ignore
+_GDB_VERSION_MATCH = re.search(r"(\d+)[^\d]+(\d+)", gdb.VERSION)
+assert _GDB_VERSION_MATCH is not None, f"Unable to parse GDB version: {gdb.VERSION}"
+GDB_VERSION: tuple[int, int] = (
+    int(_GDB_VERSION_MATCH.group(1)),
+    int(_GDB_VERSION_MATCH.group(2)),
+)
 
 DEFAULT_PAGE_ALIGN_SHIFT = 12
 DEFAULT_PAGE_SIZE = 1 << DEFAULT_PAGE_ALIGN_SHIFT
@@ -7232,47 +7235,7 @@ class RemoteCommand(GenericCommand):
             err("Missing host/port parameters")
             return
 
-        # qemu-user support
-        qemu_binary: pathlib.Path | None = None
-        if args.qemu_user:
-            try:
-                qemu_binary = (
-                    pathlib.Path(args.qemu_binary).expanduser().absolute()
-                    if args.qemu_binary
-                    else gef.session.file
-                )
-                if not qemu_binary or not qemu_binary.exists():
-                    raise FileNotFoundError(f"{qemu_binary} does not exist")
-            except Exception as e:
-                err(f"Failed to initialize qemu-user mode, reason: {str(e)}")
-                return
-
-        # Try to establish the remote session, throw on error
-        # Enter the CONNECTING state first - `GefRemoteSessionManager` invokes code which
-        # calls `is_remote_debug`, which must already be true to prevent spurious errors
-        # during startup (and makes the `target remote` post-hook a no-op).
-        gef.session.begin_remote()
-        session = None
-        try:
-            session = GefRemoteSessionManager(
-                args.host, args.port, args.pid, qemu_binary
-            )
-            dbg(
-                f"[remote] initializing remote session with {session.target} under {session.root}"
-            )
-            if not session.connect(args.pid) or not session.setup():
-                raise EnvironmentError("Failed to setup remote target")
-        except BaseException:
-            # whatever happened, go back to a clean local state (restores the objfile hooks)
-            try:
-                gef.session.end_remote(session)
-            except Exception as e:
-                dbg(f"[remote] cleanup after failure raised: {e}")
-            raise
-
-        gef.session.attach_remote(session)
-        reset_all_caches()
-        gdb.execute("context")
+        gdb.execute(f"target remote {args.host}:{args.port}")
         return
 
 
@@ -12274,6 +12237,9 @@ class GefInstallExtraScriptCommand(gdb.Command):
 
 def __gef_prompt__(current_prompt: Callable[[Callable], str]) -> str:
     """GEF custom prompt function."""
+    if not is_target_remote_or_extended():
+        # `target remote` failed to connect, so its post-hook never re-enabled the context
+        restore_context_after_target_remote()
     if gef.config["gef.readline_compat"] is True:
         return GEF_PROMPT
     if gef.config["gef.disable_color"] is True:
@@ -13185,25 +13151,11 @@ class GefRemoteSessionManager(GefSessionManager):
         self.__local_root_fd = tempfile.TemporaryDirectory()
         self.__local_root_path = pathlib.Path(self.__local_root_fd.name)
         self._mode = GefRemoteSessionManager.RemoteMode.init()
-        self.__qemu = qemu
-        # whether `connect()` swapped the default objfile handler for the remote one
-        self.__objfile_hooks_swapped = False
-        if pid > 0:
-            self._pid = pid
 
         self.setup()
 
     def close(self) -> None:
         self.__local_root_fd.cleanup()
-        if not self.__objfile_hooks_swapped:
-            return
-        try:
-            gef_on_new_unhook(self.remote_objfile_event_handler)
-            gef_on_new_hook(new_objfile_handler)
-            self.__objfile_hooks_swapped = False
-        except Exception as e:
-            warn(f"Exception while restoring local context: {str(e)}")
-            raise
 
     def __str__(self) -> str:
         msg = f"RemoteSession(target='{self.target}', local='{self.root}', mode={self.mode}"
@@ -13307,6 +13259,8 @@ class GefUiManager(GefManager):
     def __init__(self) -> None:
         self.redirect_fd: TextIOWrapper | None = None
         self.context_hidden = False
+        # value of `context.enable` to restore once `target remote` is done, None otherwise
+        self.context_enable_saved: bool | None = None
         self.stream_buffer: StringIO | None = None
         self.highlight_table: dict[str, str] = {}
         self.watches: dict[int, tuple[int, str]] = {}
@@ -13436,28 +13390,43 @@ class Gef:
 
 
 def target_remote_hook():
-    # disable the context until the session has been fully established
-    gef.temp["context_old_value"] = gef.config["context.enable"]
+    # disable the context until the session has been fully established. If a previous attempt
+    # failed, the post-hook never ran: keep the value saved back then instead of the disabled one.
+    if gef.ui.context_enable_saved is None:
+        gef.ui.context_enable_saved = bool(gef.config["context.enable"])
     gef.config["context.enable"] = False
 
 
-def target_remote_posthook():
-    conn = gdb.selected_inferior().connection
-    if not isinstance(conn, gdb.RemoteTargetConnection):
-        raise TypeError("Expected type gdb.RemoteTargetConnection")
-    assert is_target_remote_or_extended(conn), "Target is not remote"
-    gef.session.remote = GefRemoteSessionManager(conn)
+def restore_context_after_target_remote() -> None:
+    """Re-enable the context disabled by `target_remote_hook` (no-op if it was not)."""
+    saved = gef.ui.context_enable_saved
+    if saved is None:
+        return
+    gef.ui.context_enable_saved = None
+    gef.config["context.enable"] = saved
 
-    session = GefRemoteSessionManager("", 0)
-    gef.session.attach_remote(session)
+
+def target_remote_posthook():
+    session = None
     try:
-        ok = session.setup()
+        conn = gdb.selected_inferior().connection
+        if not isinstance(conn, gdb.RemoteTargetConnection):
+            raise TypeError("Expected type gdb.RemoteTargetConnection")
+        assert is_target_remote_or_extended(conn), "Target is not remote"
+
+        # release the previous session, if any (i.e. reconnecting without having exited)
+        gef.session.end_remote()
+        session = GefRemoteSessionManager(conn)
+        gef.session.attach_remote(session)
     except BaseException:
-        gef.session.end_remote()
+        gef.session.end_remote(session)
         raise
-    if not ok:
-        gef.session.end_remote()
-        raise EnvironmentError(f"Failed to create a proper environment for {session}")
+    finally:
+        # switch back context to its old context
+        restore_context_after_target_remote()
+
+    # if here, no exception was thrown, print context
+    gdb.execute("context")
 
 
 if __name__ == "__main__":
