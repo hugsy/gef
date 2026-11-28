@@ -10,6 +10,7 @@ from tests.utils import (
     GDBSERVER_DEFAULT_HOST,
     IN_GITHUB_ACTIONS,
     debug_target,
+    gdbserver_multi_session,
     gdbserver_session,
     get_random_port,
     qemuuser_session,
@@ -67,6 +68,33 @@ class GefRemoteCommand(RemoteGefUnitTestGeneric):
                 f"RemoteSession(target='{GDBSERVER_DEFAULT_HOST}:{port}', local='/"
             )
             assert res.endswith(f"mode={gdbserver_mode}, pid={gef.session.pid})")
+
+    def test_cmd_gef_remote_routes_to_target_remote(self):
+        gdb = self._gdb
+        root = self._conn.root
+        port = get_random_port()
+
+        with gdbserver_session(port=port):
+            res = gdb.execute(
+                f"gef-remote {GDBSERVER_DEFAULT_HOST} {port}", to_string=True
+            )
+            assert "deprecated" in res
+            assert root.eval("is_target_remote()")
+            assert "mode=GDBSERVER" in root.eval("str(gef.session.remote)")
+
+    def test_cmd_gef_remote_pid_uses_extended_remote(self):
+        gdb = self._gdb
+        root = self._conn.root
+        port = get_random_port()
+        nonexistent_pid = (1 << 22) - 1
+
+        with gdbserver_multi_session(port=port):
+            with pytest.raises(Exception):
+                gdb.execute(
+                    f"gef-remote --pid {nonexistent_pid} {GDBSERVER_DEFAULT_HOST} {port}"
+                )
+            assert root.eval("is_target_extended_remote()")
+            assert "GDBSERVER_MULTI" in root.eval("str(gef.session.remote)")
 
     def assert_local_session_restored(self):
         """Check that GEF is back to a clean LOCAL state: no remote session, not initializing,

@@ -7198,11 +7198,9 @@ class FlagsCommand(GenericCommand):
 
 @register
 class RemoteCommand(GenericCommand):
-    """GDB `target remote` command on steroids. This command will use the remote procfs to create
-    a local copy of the execution environment, including the target binary and its libraries
-    in the local temporary directory (the value by default is in `gef.config.tempdir`). Additionally, it
-    will fetch all the /proc/PID/maps and loads all its information. If procfs is not available remotely, the command
-    will likely fail. You can however still use the limited command provided by GDB `target remote`.
+    """Connect to a remote target. This is a thin wrapper around GDB `target remote` (or
+    `target extended-remote` followed by `attach` when `--pid` is given): GEF sets up the remote
+    session through the `target remote` hooks.
 
     **Important:**
     As of 2026.04, the `gef-remote` is deprecated in favor of the native command `target remote` command. As it will be
@@ -7235,7 +7233,17 @@ class RemoteCommand(GenericCommand):
             err("Missing host/port parameters")
             return
 
-        gdb.execute(f"target remote {args.host}:{args.port}")
+        if args.qemu_user or args.qemu_binary:
+            warn(
+                "`--qemu-user` and `--qemu-binary` are ignored, qemu is now auto-detected"
+            )
+
+        target = f"{args.host}:{args.port}"
+        if args.pid > -1:
+            gdb.execute(f"target extended-remote {target}")
+            gdb.execute(f"attach {args.pid:d}")
+        else:
+            gdb.execute(f"target remote {target}")
         return
 
 
@@ -11324,9 +11332,6 @@ class GefCommand(gdb.Command):
         gef.config["gef.autosave_breakpoints_file"] = GefSetting(
             "", str, "Automatically save and restore breakpoints"
         )
-        gef.config["gef.disable_target_remote_overwrite"] = GefSetting(
-            False, bool, "Disable the overwrite of `target remote`"
-        )
         plugins_dir = GefSetting(
             "",
             str,
@@ -13204,12 +13209,6 @@ class GefRemoteSessionManager(GefSessionManager):
     def mode(self) -> RemoteMode:
         return self._mode
 
-    def sync(self, src: str, dst: str | None = None) -> bool:
-        raise DeprecationWarning
-
-    def connect(self, pid: int) -> bool:
-        raise DeprecationWarning
-
     def setup(self) -> bool:
         # setup remote adequately depending on remote or qemu mode
         info(f"Setting up remote session as '{self._mode}'")
@@ -13229,12 +13228,19 @@ class GefRemoteSessionManager(GefSessionManager):
 
         # refresh gef to consider the binary
         reset_all_caches()
-        gef.binary = Elf(self.lfile)
+        try:
+            gef.binary = Elf(self.lfile)
+        except RuntimeError:
+            # a qemu-system target does not need to have a file loaded in GDB
+            if self.mode != GefRemoteSessionManager.RemoteMode.QEMU_SYSTEM:
+                raise
+            dbg("[remote] no file loaded for the qemu-system target")
         reset_architecture()
         return True
 
     def __setup_qemu_system(self) -> bool:
-        raise NotImplementedError("TODO")
+        self.__local_root_path = pathlib.Path("/")
+        return True
 
     def __setup_qemu_user(self) -> bool:
         self.__local_root_path = pathlib.Path("/")

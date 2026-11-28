@@ -114,6 +114,19 @@ class GefRemoteApi(RemoteGefUnitTestGeneric):
             assert hasattr(_gef.session, "remote")
             assert "QEMU_USER" in str(_gef.session.remote)
 
+    def test_gef_remote_test_rr(self):
+        """Test a gdbserver reported as an `rr` replay (`GDB_UNDER_RR=1`)"""
+        _gdb = self._gdb
+        _gef = self._gef
+        _root = self._conn.root
+        port = get_random_port()
+
+        _root.eval("os.environ.__setitem__('GDB_UNDER_RR', '1')")
+        with gdbserver_session(port=port):
+            _gdb.execute(f"target remote :{port}")
+
+            assert _root.eval("is_running_in_rr()")
+            assert "mode=RR" in str(_gef.session.remote)
+
     # TODO add tests for
     #  - [ ] qemu-system
-    #  - [ ] rr
