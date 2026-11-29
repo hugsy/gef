@@ -16,6 +16,7 @@ URL = "https://github.com/user-attachments/files/16913262/repr.zip"
 #
 
 
+@pytest.mark.online
 @pytest.mark.slow
 @pytest.mark.skipif(
     OS != "ubuntu" or ARCH != "x86_64",
