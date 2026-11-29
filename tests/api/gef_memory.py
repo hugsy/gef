@@ -118,6 +118,38 @@ class GefMemoryApi(RemoteGefUnitTestGeneric):
             #
             assert section in gef.memory.maps
 
+    def test_func_parse_maps_remote_skips_local_procfs(self):
+        root, gdb = self._conn.root, self._gdb
+        port = get_random_port()
+
+        with gdbserver_session(port=port):
+            gdb.execute(f"target remote :{port}")
+            assert root.eval("pathlib.Path(f'/proc/{gef.session.pid}/maps').is_file()")
+            with pytest.raises(RuntimeError, match="Local procfs maps"):
+                root.eval("list(gef.memory.parse_procfs_maps())")
+
+            gdb.execute(
+                "pi saved_remote = gef.session.remote; gef.session.remote = None"
+            )
+            try:
+                with pytest.raises(RuntimeError, match="Local procfs maps"):
+                    root.eval("list(gef.memory.parse_procfs_maps())")
+            finally:
+                gdb.execute("pi gef.session.remote = saved_remote")
+
+            gdb.execute(
+                "pi gef.memory.parse_gdb_info_proc_maps = "
+                "lambda: (_ for _ in ()).throw(RuntimeError('unavailable'))"
+            )
+            gdb.execute(
+                "pi gef.memory.parse_monitor_info_mem = "
+                "lambda: iter([Section(page_start=0x1000, page_end=0x2000)])"
+            )
+            root.eval("gef.memory.reset_caches()")
+            assert root.eval(
+                "[section.page_start for section in gef.memory.maps] == [0x1000]"
+            )
+
     @pytest.mark.slow
     def test_func_parse_maps_remote_gdbserver(self):
         gef, gdb = self._gef, self._gdb
