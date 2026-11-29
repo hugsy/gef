@@ -12416,6 +12416,9 @@ class GefMemoryManager(GefManager):
     @staticmethod
     def parse_procfs_maps() -> Generator[Section, None, None]:
         """Get the memory mapping from procfs."""
+        if is_target_remote_or_extended() or gef.session.remote is not None:
+            raise RuntimeError("Local procfs maps are unavailable for remote targets")
+
         procfs_mapfile = gef.session.maps
         if not procfs_mapfile:
             is_remote = gef.session.remote is not None
