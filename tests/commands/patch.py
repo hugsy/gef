@@ -63,6 +63,12 @@ class PatchCommand(RemoteGefUnitTestGeneric):
         res = gdb.execute("grep Gef!Gef!Gef!Gef!", to_string=True).strip()
         self.assertIn("Gef!Gef!Gef!Gef!", res)
 
+    def test_cmd_patch_string_invalid_escape(self):
+        gdb = self._gdb
+        gdb.execute("start")
+        res = gdb.execute(r'patch string $sp "\\xZZ"', to_string=True)
+        self.assertIn("Could not decode", res)
+
 
 class PatchCommandBss(RemoteGefUnitTestGeneric):
     def setUp(self) -> None:

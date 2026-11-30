@@ -9915,9 +9915,9 @@ class PatchStringCommand(GenericCommand):
         addr = align_address(parse_address(location))
 
         try:
-            msg_as_bytes = codecs.escape_decode(msg, "utf-8")[0]
+            msg_as_bytes = codecs.escape_decode(msg, "strict")[0]
             gef.memory.write(addr, msg_as_bytes, len(msg_as_bytes))  # type: ignore
-        except (binascii.Error, gdb.error):
+        except (binascii.Error, gdb.error, ValueError):
             err(f"Could not decode '\\xXX' encoded string \"{msg}\"")
         return
 
