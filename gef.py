@@ -6825,6 +6825,9 @@ class ChangeFdCommand(GenericCommand):
                 err("Call to `open` failed")
                 return
             new_fd = self.get_fd_from_result(res)
+            if new_fd == -1:
+                err(f"Failed to open '{new_output}'")
+                return
 
         info(f"Opened '{new_output}' as fd #{new_fd:d}")
         gdb.execute(f"""call (int)dup2({new_fd:d}, {old_fd:d})""", to_string=True)
@@ -6835,9 +6838,11 @@ class ChangeFdCommand(GenericCommand):
         return
 
     def get_fd_from_result(self, res: str) -> int:
-        # Output example: $1 = 3
-        res = gdb.execute(f"p/d {int(res.split()[2], 0)}", to_string=True) or ""
-        return int(res.split()[2], 0)
+        # Output example: $1 = 0x3
+        # `gdb` prints the value using the current output radix (see `Gef.__init__`), so the
+        # `-1` returned by a failing syscall reads back as an unsigned `0xffffffff`.
+        value = int(res.split()[2], 0) & 0xFFFFFFFF
+        return value - (1 << 32) if value & (1 << 31) else value
 
 
 @register
