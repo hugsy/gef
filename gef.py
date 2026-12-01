@@ -6814,6 +6814,7 @@ class ChangeFdCommand(GenericCommand):
             res = self.get_fd_from_result(res)
             if res == -1:
                 err(f"Failed to connect to {address}:{port}")
+                gdb.execute(f"""call (int)close({new_fd:d})""", to_string=True)
                 return
 
             info(f"Connected to {new_output}")
