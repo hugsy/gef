@@ -4,7 +4,6 @@
 
 import os
 import pathlib
-import random
 import re
 
 import pytest
@@ -15,6 +14,7 @@ from tests.utils import (
     GDBSERVER_DEFAULT_HOST,
     debug_target,
     gdbserver_session,
+    get_random_port,
     qemuuser_session,
 )
 
@@ -28,7 +28,7 @@ class GefSessionApi(RemoteGefUnitTestGeneric):
 
     def test_func_remote_lifecycle_transitions(self):
         """`begin_remote()` / `attach_remote()` / `end_remote()` move the session between the
-        LOCAL, CONNECTING and REMOTE states (PR #1243)."""
+        LOCAL, CONNECTING and REMOTE states."""
         root = self._conn.root
 
         # LOCAL -> CONNECTING -> LOCAL (failed connection, no session object yet)
@@ -39,26 +39,27 @@ class GefSessionApi(RemoteGefUnitTestGeneric):
         assert not root.eval("gef.session.remote_initializing")
         assert not root.eval("is_remote_debug()")
 
-        # LOCAL -> CONNECTING -> REMOTE. The session is never connected, so closing it must
-        # not touch the objfile handlers, only remove its temporary directory.
-        session = root.eval("GefRemoteSessionManager('', 0)")
-        local_root = str(session.root)
-        root.eval("gef.session.begin_remote()")
-        root.eval("gef.session.attach_remote")(session)
-        assert bool(root.eval("gef.session.remote") == session)
-        assert not root.eval("gef.session.remote_initializing")
-        assert root.eval("is_remote_debug()")
+        # LOCAL -> REMOTE: `target remote` attaches the session through its post-hook
+        port = get_random_port()
+        with gdbserver_session(port=port):
+            self._gdb.execute(f"target remote {GDBSERVER_DEFAULT_HOST}:{port}")
+            assert not root.eval("gef.session.remote_initializing")
+            assert root.eval("is_remote_debug()")
+            tmpdir = root.eval(
+                "gef.session.remote._GefRemoteSessionManager__local_root_fd.name"
+            )
+            assert root.eval(f"pathlib.Path({tmpdir!r}).is_dir()")
 
-        # only one remote session at a time
-        with pytest.raises(Exception, match="already active"):
-            root.eval("gef.session.begin_remote()")
+            # only one remote session at a time
+            with pytest.raises(Exception, match="already active"):
+                root.eval("gef.session.begin_remote()")
 
-        # REMOTE -> LOCAL, idempotent
-        root.eval("gef.session.end_remote()")
-        root.eval("gef.session.end_remote()")
-        assert root.eval("gef.session.remote is None")
-        assert not root.eval("is_remote_debug()")
-        assert not root.eval(f"pathlib.Path({local_root!r}).exists()")
+            # REMOTE -> LOCAL, idempotent
+            root.eval("gef.session.end_remote()")
+            root.eval("gef.session.end_remote()")
+            assert root.eval("gef.session.remote is None")
+            assert not root.eval("is_remote_debug()")
+            assert not root.eval(f"pathlib.Path({tmpdir!r}).exists()")
 
     def test_func_get_filepath(self):
         gdb, gef = self._gdb, self._gef
@@ -97,12 +98,11 @@ class GefSessionApi(RemoteGefUnitTestGeneric):
     def test_root_dir_remote(self):
         gdb = self._gdb
         gdb.execute("start")
-
         expected = os.stat("/")
-        host = GDBSERVER_DEFAULT_HOST
-        port = random.randint(1025, 65535)
+        port = get_random_port()
+
         with gdbserver_session(port=port):
-            gdb.execute(f"gef-remote {host} {port}")
+            gdb.execute(f"target remote :{port}")
             result = self._conn.root.eval("os.stat(gef.session.root)")
             assert (expected.st_dev == result.st_dev) and (
                 expected.st_ino == result.st_ino
@@ -111,11 +111,8 @@ class GefSessionApi(RemoteGefUnitTestGeneric):
     @pytest.mark.skipif(ARCH not in ("x86_64",), reason=f"Skipped for {ARCH}")
     def test_root_dir_qemu(self):
         gdb, gef = self._gdb, self._gef
+        port = get_random_port()
 
-        host = GDBSERVER_DEFAULT_HOST
-        port = random.randint(1025, 65535)
         with qemuuser_session(port=port):
-            gdb.execute(
-                f"gef-remote --qemu-user --qemu-binary {self._target} {host} {port}"
-            )
+            gdb.execute(f"target remote :{port}")
             assert re.search(r"\/proc\/[0-9]+/root", str(gef.session.root))

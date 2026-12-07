@@ -69,7 +69,7 @@ And:
 
 ```bash
 local:~ $ gdb -q
-gef➤  gef-remote -t your.ip.address:1234 -p 666
+gef➤  target remote your.ip.address:1234
 ```
 
 ## Bugs & Feedbacks
