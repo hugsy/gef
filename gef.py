@@ -7203,7 +7203,7 @@ class RemoteCommand(GenericCommand):
     session through the `target remote` hooks.
 
     **Important:**
-    As of 2026.04, the `gef-remote` is deprecated in favor of the native command `target remote` command. As it will be
+    As of 2027.01, the `gef-remote` is deprecated in favor of the native command `target remote` command. As it will be
     removed in a future release, do not rely on it.
     """
 

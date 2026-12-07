@@ -1,7 +1,7 @@
 ## Command `gef-remote`
 
 > [!IMPORTANT]
-> `gef-remote` is deprecated since 2026.04 in favor of `target remote`.
+> `gef-remote` is deprecated since 2027.01 in favor of `target remote`.
 > The command will be removed in a future release. Do not rely on it.
 
 GEF enhances GDB's [`target
