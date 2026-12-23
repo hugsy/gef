@@ -2703,6 +2703,7 @@ class Architecture(ArchitectureBase):
 
     # Optionally defined attributes
     _ptrsize: int | None = None
+    _ptrsize_cache: int | None = None
     _endianness: Endianness | None = None
     special_registers: tuple[()] | tuple[str, ...] = ()
     maps: GefMemoryMapProvider | None = None
@@ -2766,6 +2767,7 @@ class Architecture(ArchitectureBase):
 
     def reset_caches(self) -> None:
         self.__get_register_for_selected_frame.cache_clear()
+        self._ptrsize_cache = None
         return
 
     def __get_register(self, regname: str) -> int:
@@ -3251,13 +3253,22 @@ class AARCH64(ARM):
     @property
     def ptrsize(self) -> int:
         """Determine the size of pointer from the current CPU mode"""
+        if self._ptrsize_cache is not None:
+            return self._ptrsize_cache
         if not is_alive():
             return 8
-        if self.is_aarch32():
-            return 4
-        if self.is_thumb32():
-            return 2
-        return 8
+        # `is_aarch32()`/`is_thumb32()` would read `cpsr` from the target up to 4 times, and
+        # `ptrsize` is called for every address formatted/aligned: read it once, cache it until
+        # the next stop.
+        cpsr = self.cpsr
+        if (cpsr & (1 << 4) != 0) and (cpsr & (1 << 5) == 0):
+            res = 4
+        elif (cpsr & (1 << 4) == 1) and (cpsr & (1 << 5) == 1):
+            res = 2
+        else:
+            res = 8
+        self._ptrsize_cache = res
+        return res
 
     @classmethod
     def mprotect_asm(cls, addr: int, size: int, perm: Permission) -> str:
