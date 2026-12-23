@@ -10698,7 +10698,7 @@ usage() → None
 ## <kbd>function</kbd> `GlibcHeapChunkSummary.__init__`
 
 ```python
-__init__(desc='')
+__init__(desc="")
 ```
 
 
