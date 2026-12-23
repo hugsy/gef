@@ -95,6 +95,7 @@ from typing import (
     Type,
     TypeVar,
     cast,
+    TypeAlias,
 )
 from urllib.request import urlopen
 
@@ -462,12 +463,14 @@ def deprecated(solution: str = "") -> Callable:
     """Decorator to add a warning when a command is obsolete and will be removed."""
 
     def decorator(f: Callable) -> Callable:
+        fname: str = getattr(f, "__name__")
+
         @functools.wraps(f)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             caller = inspect.stack()[1]
             caller_file = pathlib.Path(caller.filename)
             caller_loc = caller.lineno
-            msg = f"{caller_file.name}:L{caller_loc} '{f.__name__}' is deprecated and will be removed in a feature release. "
+            msg = f"{caller_file.name}:L{caller_loc} '{fname}' is deprecated and will be removed in a feature release. "
             if not gef:
                 print(msg)
             elif gef.config["gef.show_deprecation_warnings"] is True:
@@ -478,7 +481,7 @@ def deprecated(solution: str = "") -> Callable:
 
         if not wrapper.__doc__:
             wrapper.__doc__ = ""
-        wrapper.__doc__ += f"\r\n`{f.__name__}` is **DEPRECATED** and will be removed in the future.\r\n{solution}"
+        wrapper.__doc__ += f"\r\n`{fname}` is **DEPRECATED** and will be removed in the future.\r\n{solution}"
         return wrapper
 
     return decorator
@@ -517,11 +520,14 @@ class classproperty(property):
         return classmethod(self.fget).__get__(None, owner)()
 
 
-def FakeExit(*args: Any, **kwargs: Any) -> NoReturn:
+_ExitCode: TypeAlias = str | int | None
+
+
+def FakeExit(status: "_ExitCode" = None, /) -> NoReturn:
     raise RuntimeWarning
 
 
-sys.exit = FakeExit
+setattr(sys, "exit", FakeExit)
 
 
 def parse_arguments(
@@ -709,8 +715,8 @@ class Address:
 
     def __init__(self, **kwargs: Any) -> None:
         self.value: int = kwargs.get("value", 0)
-        self.section: "Section" = kwargs.get("section", None)
-        self.info: "Zone" = kwargs.get("info", None)
+        self.section: "Section | None" = kwargs.get("section", None)
+        self.info: "Zone | None" = kwargs.get("info", None)
         return
 
     def __str__(self) -> str:
@@ -930,10 +936,11 @@ class Section:
     def __repr__(self) -> str:
         return str(self)
 
-    def __eq__(self, other: "Section") -> bool:
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Section):
+            raise TypeError
         return (
-            other
-            and self.page_start == other.page_start
+            self.page_start == other.page_start
             and self.size == other.size
             and self.permission == other.permission
             and self.path == other.path
@@ -997,7 +1004,7 @@ class FileFormat:
         return
 
     @classmethod
-    def is_valid(cls, _: pathlib.Path) -> bool:
+    def is_valid(cls, path: pathlib.Path) -> bool:
         raise NotImplementedError
 
     def __str__(self) -> str:
@@ -1202,16 +1209,11 @@ class Elf(FileFormat):
             ) -> bool:
                 cmd = [
                     readelf,
-                ]
-                cmd += opt.split()
-                cmd += [
+                    *opt.split(),
                     filename,
                 ]
                 lines = gef_execute_external(cmd, as_list=True)
-                for line in lines:
-                    if re.search(pattern, line):
-                        return True
-                return False
+                return any(re.search(pattern, line) for line in lines)
 
             abspath = str(self.path.absolute())
             readelf = gef.session.constants["readelf"]
@@ -1320,7 +1322,7 @@ class Phdr:
         UNKNOWN_PHDR = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int) -> "Phdr.Type":
+        def _missing_(cls, value: object) -> "Phdr.Type":
             return cls.UNKNOWN_PHDR
 
     class Flags(enum.IntFlag):
@@ -1411,7 +1413,7 @@ class Shdr:
         UNKNOWN_SHDR = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int) -> "Shdr.Type":
+        def _missing_(cls, value: object) -> "Shdr.Type":
             return cls.UNKNOWN_SHDR
 
     class Flags(enum.IntFlag):
@@ -1433,7 +1435,7 @@ class Shdr:
         UNKNOWN_FLAG = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int):
+        def _missing_(cls, value: object):
             return cls.UNKNOWN_FLAG
 
     sh_name: int
@@ -1565,7 +1567,7 @@ class GlibcHeapInfo:
 
         pointer = ctypes.c_uint64 if gef.arch.ptrsize == 8 else ctypes.c_uint32
         pad_size = -5 * gef.arch.ptrsize & (gef.heap.malloc_alignment - 1)
-        fields = [
+        fields: list[tuple[str, Any]] = [
             ("ar_ptr", ctypes.POINTER(GlibcArena.malloc_state_t())),
             ("prev", ctypes.POINTER(heap_info_cls)),
             ("size", pointer),
@@ -1659,7 +1661,7 @@ class GlibcArena:
     @staticmethod
     def malloc_state_t() -> Type[ctypes.Structure]:
         pointer = ctypes.c_uint64 if gef and gef.arch.ptrsize == 8 else ctypes.c_uint32
-        fields = [
+        fields: list[tuple[str, Any]] = [
             ("mutex", ctypes.c_uint32),
             ("flags", ctypes.c_uint32),
         ]
@@ -1730,7 +1732,8 @@ class GlibcArena:
             yield current_arena
         return
 
-    def __eq__(self, other: "GlibcArena") -> bool:
+    def __eq__(self, other: object) -> bool:
+        assert isinstance(other, GlibcArena)
         return self.__address == int(other)
 
     def __str__(self) -> str:
@@ -2582,7 +2585,12 @@ def gef_disassemble(
 
 
 def gef_execute_external(
-    command: Sequence[str], as_list: bool = False, **kwargs: Any
+    command: Sequence[str | bytes | os.PathLike[str] | os.PathLike[bytes]]
+    | bytes
+    | os.PathLike[str]
+    | os.PathLike[bytes],
+    as_list: bool = False,
+    **kwargs: Any,
 ) -> str | list[str]:
     """Execute an external command and return the result."""
     res = subprocess.check_output(
@@ -3065,6 +3073,7 @@ class ARM(Architecture):
     def cpsr(self) -> int:
         if not is_alive():
             raise RuntimeError("Cannot get CPSR, program not started?")
+        assert self.flag_register
         return gef.arch.register(self.flag_register)
 
     @property
@@ -3101,6 +3110,7 @@ class ARM(Architecture):
         # https://www.botskool.com/user-pages/tutorials/electronics/arm-7-tutorial-part-1
         if val is None:
             reg = self.flag_register
+            assert reg
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
 
@@ -3116,6 +3126,7 @@ class ARM(Architecture):
         mnemo = insn.mnemonic
         # ref: https://www.davespace.co.uk/arm/introduction-to-arm/conditional.html
         flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
 
@@ -3263,6 +3274,7 @@ class AARCH64(ARM):
     def flag_register_to_human(self, val: int | None = None) -> str:
         # https://events.linuxfoundation.org/sites/events/files/slides/KoreaLinuxForum-2014.pdf
         reg = self.flag_register
+        assert reg
         if not val:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3405,6 +3417,7 @@ class X86(Architecture):
 
     def flag_register_to_human(self, val: int | None = None) -> str:
         reg = self.flag_register
+        assert reg
         if val is None:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3460,6 +3473,7 @@ class X86(Architecture):
         mnemo = insn.mnemonic
         # all kudos to fG! (https://github.com/gdbinit/Gdbinit/blob/master/gdbinit#L1654)
         flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
 
         taken, reason = False, ""
@@ -3649,6 +3663,7 @@ class PowerPC(Architecture):
         # https://www.cebix.net/downloads/bebox/pem32b.pdf (% 2.1.3)
         if val is None:
             reg = self.flag_register
+            assert reg
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
 
@@ -3666,6 +3681,7 @@ class PowerPC(Architecture):
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
         flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
         if mnemo == "beq":
@@ -3776,6 +3792,7 @@ class SPARC(Architecture):
     def flag_register_to_human(self, val: int | None = None) -> str:
         # https://www.gaisler.com/doc/sparcv8.pdf
         reg = self.flag_register
+        assert reg
         if val is None:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3812,6 +3829,7 @@ class SPARC(Architecture):
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
         flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
 
@@ -4471,8 +4489,8 @@ def get_terminal_size() -> tuple[int, int]:
 
         try:
             tty_rows, tty_columns, _, _ = struct.unpack(
-                "hhhh", fcntl.ioctl(1, termios.TIOCGWINSZ, "12345678")
-            )  # type: ignore
+                "hhhh", fcntl.ioctl(1, termios.TIOCGWINSZ, b"12345678")
+            )
             return tty_rows, tty_columns
         except OSError:
             return 600, 100
@@ -4673,7 +4691,7 @@ def de_bruijn(alphabet: bytes, n: int) -> Generator[int, None, None]:
 
 def generate_cyclic_pattern(length: int, cycle: int = 4) -> bytearray:
     """Create a `length` byte bytearray of a de Bruijn cyclic pattern."""
-    charset = bytearray(b"abcdefghijklmnopqrstuvwxyz")
+    charset = b"abcdefghijklmnopqrstuvwxyz"
     return bytearray(itertools.islice(de_bruijn(charset, cycle), length))
 
 
@@ -4962,7 +4980,7 @@ class FormatStringBreakpoint(gdb.Breakpoint):
         ptr, addr = gef.arch.get_ith_parameter(self.num_args)
         addr = lookup_address(addr)
 
-        if not addr.valid:
+        if not addr.valid or addr.section is None:
             return False
 
         if addr.section.is_writable():
@@ -5498,7 +5516,7 @@ class GenericCommand(gdb.Command):
         err(f"Syntax\n{self._syntax_}")
         return
 
-    def do_invoke(self, argv: list[str]) -> None:
+    def do_invoke(self, argv: list[str], /) -> None:
         raise NotImplementedError
 
     def pre_load(self) -> None:
@@ -6469,7 +6487,7 @@ class ExternalStructureManager:
             unpack = u32 if ptrsize == 4 else u64
             for field in _structure._fields_:
                 assert len(field) == 2
-                _name, _type = field
+                _name, _type = field[0], field[1]
                 _value = getattr(_structure, _name)
                 _offset = getattr(self.class_type, _name).offset
 
@@ -6590,7 +6608,7 @@ class ExternalStructureManager:
                 self[module.name] = module
             return
 
-        def __contains__(self, structure_name: str) -> bool:
+        def __contains__(self, structure_name: object) -> bool:
             """Return True if the structure name is found in any of the modules"""
             for module in self.values():
                 if structure_name in module:
@@ -7170,7 +7188,7 @@ class SearchPatternCommand(GenericCommand):
                 start, end = parse_string_range(argv[2])
 
                 loc = lookup_address(start)
-                if loc.valid:
+                if loc.valid and loc.section is not None:
                     self.print_section(loc.section)
 
                 for loc in self.search_pattern_by_address(pattern, start, end):
@@ -9019,7 +9037,7 @@ class ContextCommand(GenericCommand):
                 for b in breakpoints
                 for location in b.locations
                 if location is not None
-            ]  # type: ignore
+            ]
         else:
             # location relies on the user setting the breakpoints with "b *{hex(address)}"
             bp_locations = [
@@ -9379,7 +9397,7 @@ class ContextCommand(GenericCommand):
             if name:
                 frame_args = (
                     gdb.FrameDecorator.FrameDecorator(current_frame).frame_args() or []
-                )  # type: ignore
+                )
                 symstr = ", ".join(
                     [
                         f"{Color.yellowify(x.sym)}={x.sym.value(current_frame)!s}"
@@ -9953,7 +9971,7 @@ class PatchStringCommand(GenericCommand):
 
         try:
             msg_as_bytes = codecs.escape_decode(msg, "strict")[0]
-            gef.memory.write(addr, msg_as_bytes, len(msg_as_bytes))  # type: ignore
+            gef.memory.write(addr, msg_as_bytes, len(msg_as_bytes))
         except (binascii.Error, gdb.error, ValueError):
             err(f"Could not decode '\\xXX' encoded string \"{msg}\"")
         return
@@ -10460,7 +10478,7 @@ class XorMemoryCommand(GenericCommand):
         super().__init__(prefix=True)
         return
 
-    def do_invoke(self, _: list[str]) -> None:
+    def do_invoke(self, _: list[str], /) -> None:
         self.usage()
         return
 
@@ -10660,7 +10678,7 @@ class PatternCreateCommand(GenericCommand):
         length = args.length or gef.config["pattern.length"]
         n = args.n or gef.arch.ptrsize
         info(f"Generating a pattern of {length:d} bytes (n={n:d})")
-        pattern_str = gef_pystring(generate_cyclic_pattern(length, n))
+        pattern_str = gef_pystring(bytes(generate_cyclic_pattern(length, n)))
         gef_print(pattern_str)
         ok(f"Saved as '{gef_convenience(pattern_str)}'")
         return
@@ -12058,7 +12076,7 @@ class AliasesCommand(GenericCommand):
         super().__init__(prefix=True)
         return
 
-    def do_invoke(self, _: list[str]) -> None:
+    def do_invoke(self, _: list[str], /) -> None:
         self.usage()
         return
 
