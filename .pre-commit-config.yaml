@@ -14,11 +14,12 @@ repos:
         args: [ --fix ]
       - id: ruff-format
 
-  - repo: https://github.com/astral-sh/ty-pre-commit
+  # https://github.com/astral-sh/ty-pre-commit is buggy
+  - repo: https://github.com/allganize/ty-pre-commit
     rev: v1.5.0
     hooks:
-      - id: ty
-        args: [ ]
+      - id: ty-check
+        args: ['--python', '.venv']
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.1
