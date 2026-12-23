@@ -2770,11 +2770,9 @@ class Architecture(ArchitectureBase):
 
     def __get_register(self, regname: str) -> int:
         """Return a register's value."""
-        curframe = gdb.selected_frame()
-        key = curframe.pc() ^ int(
-            curframe.read_register("sp")
-        )  # todo: check when/if gdb.Frame implements `level()`
-        return self.__get_register_for_selected_frame(regname, int(key))
+        return self.__get_register_for_selected_frame(
+            regname, gdb.selected_frame().level()
+        )
 
     @lru_cache()
     def __get_register_for_selected_frame(self, regname: str, hash_key: int) -> int:
