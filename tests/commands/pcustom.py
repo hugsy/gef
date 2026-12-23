@@ -2,17 +2,15 @@
 pcustom command test module
 """
 
-import tempfile
 import pathlib
+import tempfile
 
 from tests.base import RemoteGefUnitTestGeneric
-
 from tests.utils import (
-    is_64b,
-    debug_target,
     GEF_DEFAULT_TEMPDIR,
+    debug_target,
+    is_64b,
 )
-
 
 struct = b"""from ctypes import *
 class foo_t(Structure):

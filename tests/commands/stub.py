@@ -3,6 +3,7 @@ stub command test module
 """
 
 import pytest
+
 from tests.base import RemoteGefUnitTestGeneric
 from tests.utils import ERROR_INACTIVE_SESSION_MESSAGE
 
@@ -11,7 +12,7 @@ class StubCommand(RemoteGefUnitTestGeneric):
     """`stub` command test module"""
 
     @pytest.fixture(autouse=True)
-    def capfd(self, capfd):
+    def _capfd(self, capfd):
         self.capfd = capfd
 
     def test_cmd_stub(self):

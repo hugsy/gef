@@ -1,7 +1,7 @@
 import pytest
 
 from tests.base import RemoteGefUnitTestGeneric
-from tests.utils import debug_target, ARCH
+from tests.utils import ARCH, debug_target
 
 
 class RegressionRegisterOrder(RemoteGefUnitTestGeneric):

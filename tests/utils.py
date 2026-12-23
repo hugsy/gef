@@ -8,14 +8,13 @@ import logging
 import os
 import pathlib
 import platform
+import random
 import shutil
 import struct
 import subprocess
 import tempfile
 import time
-import random
-
-from typing import Iterable, List, Optional, Union
+from collections.abc import Iterable
 from urllib.request import urlopen
 
 
@@ -28,11 +27,11 @@ def which(program: str) -> pathlib.Path:
 
 def os_release() -> str:
     return (
-        [
+        next(
             x
             for x in pathlib.Path("/etc/os-release").read_text().splitlines()
             if x.startswith("ID=")
-        ][0]
+        )
         .strip()
         .replace("ID=", "")
         .replace('"', "")
@@ -48,7 +47,6 @@ CI_VALID_ARCHITECTURES_64B = ("x86_64", "aarch64", "mips64el", "ppc64le", "riscv
 CI_VALID_ARCHITECTURES = CI_VALID_ARCHITECTURES_64B + CI_VALID_ARCHITECTURES_32B
 COVERAGE_DIR = os.getenv("COVERAGE_DIR", "")
 DEFAULT_CONTEXT = "-code -stack"
-DEFAULT_TARGET = TMPDIR / "default.out"
 GEF_DEFAULT_PROMPT = "gef➤  "
 GEF_DEFAULT_TEMPDIR = "/tmp/gef"
 GEF_PATH = pathlib.Path(os.getenv("GEF_PATH", "gef.py")).absolute()
@@ -64,7 +62,9 @@ assert QEMU_USER_X64_BINARY.exists()
 
 GEF_RIGHT_ARROW = " → "
 
-CommandType = Union[str, Iterable[str]]
+LOGGER = logging.getLogger(__name__)
+
+CommandType = str | Iterable[str]
 
 
 ERROR_INACTIVE_SESSION_MESSAGE = "[*] No debugging session active\n"
@@ -113,14 +113,17 @@ def is_32b() -> bool:
 def debug_target(name: str, extension: str = ".out") -> pathlib.Path:
     target = TMPDIR / f"{name}{extension}"
     if not target.exists():
-        subprocess.run(["make", "-C", "tests/binaries", target.name])
+        subprocess.run(["make", "-C", "tests/binaries", target.name], check=False)
         if not target.exists():
             raise FileNotFoundError(f"Could not find file '{target}'")
     return target
 
 
+DEFAULT_TARGET = debug_target("default")
+
+
 def start_gdbserver(
-    exe: Union[str, pathlib.Path] = debug_target("default"),
+    exe: str | pathlib.Path = DEFAULT_TARGET,
     host: str = GDBSERVER_DEFAULT_HOST,
     port: int = GDBSERVER_DEFAULT_PORT,
 ) -> subprocess.Popen:
@@ -134,7 +137,7 @@ def start_gdbserver(
         subprocess.Popen: a Popen object for the gdbserver process.
     """
     cmd = [GDBSERVER_BINARY, f"{host}:{port}", exe]
-    logging.debug(f"Starting {cmd}")
+    LOGGER.debug(f"Starting {cmd}")
     return subprocess.Popen(cmd)
 
 
@@ -143,7 +146,7 @@ def start_gdbserver_multi(
     port: int = GDBSERVER_DEFAULT_PORT,
 ) -> subprocess.Popen:
     cmd = [GDBSERVER_BINARY, "--multi", f"{host}:{port}"]
-    logging.debug(f"Starting {cmd}")
+    LOGGER.debug(f"Starting {cmd}")
     return subprocess.Popen(cmd)
 
 
@@ -163,7 +166,7 @@ def stop_gdbserver(gdbserver: subprocess.Popen) -> None:
 def gdbserver_session(
     port: int = GDBSERVER_DEFAULT_PORT,
     host: str = GDBSERVER_DEFAULT_HOST,
-    exe: Union[str, pathlib.Path] = debug_target("default"),
+    exe: str | pathlib.Path = DEFAULT_TARGET,
 ):
     sess = start_gdbserver(exe, host, port)
     try:
@@ -187,7 +190,7 @@ def gdbserver_multi_session(
 
 
 def start_qemuuser(
-    exe: Union[str, pathlib.Path] = debug_target("default"),
+    exe: str | pathlib.Path = DEFAULT_TARGET,
     port: int = GDBSERVER_DEFAULT_PORT,
     qemu_exe: pathlib.Path = QEMU_USER_X64_BINARY,
     args: list[str] | None = None,
@@ -196,7 +199,7 @@ def start_qemuuser(
     if args:
         cmd.extend(args)
     cmd.append(exe)
-    logging.info(f"Starting '{cmd}'")
+    LOGGER.info(f"Starting '{cmd}'")
     return subprocess.Popen(
         cmd,
         stdout=subprocess.DEVNULL,
@@ -261,7 +264,7 @@ def find_symbol(binary: pathlib.Path, symbol: str) -> int:
     raise KeyError(f"`{symbol}` not found in {binary}")
 
 
-def findlines(substring: str, buffer: str) -> List[str]:
+def findlines(substring: str, buffer: str) -> list[str]:
     """Extract the lines from the buffer which contains the pattern
     `substring`
 
@@ -319,7 +322,7 @@ def removeuntil(substring: str, buffer: str, included: bool = False) -> str:
     return buffer[idx:]
 
 
-def download_file(url: str) -> Optional[bytes]:
+def download_file(url: str) -> bytes | None:
     """Download a file from the internet.
 
     Args:
@@ -367,7 +370,7 @@ def p64(x: int) -> bytes:
     return struct.pack("<Q", x)
 
 
-__available_ports = list()
+__available_ports = []
 
 
 def get_random_port() -> int:
