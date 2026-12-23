@@ -948,7 +948,7 @@ class Section:
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Section):
-            raise NotImplementedError
+            return NotImplemented
         return (
             self.page_start == other.page_start
             and self.size == other.size
@@ -1744,7 +1744,7 @@ class GlibcArena:
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, (GlibcArena, int)):
-            raise NotImplementedError
+            return NotImplemented
         return self.__address == int(other)
 
     def __str__(self) -> str:
