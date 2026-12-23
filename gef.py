@@ -172,14 +172,29 @@ __registered_file_formats__: set[Type["FileFormat"]] = set()
 GefMemoryMapProvider = Callable[[], Generator["Section", None, None]]
 
 
+__cached_callables__: tuple[int, tuple[Callable, ...]] = (-1, ())
+
+
 def reset_all_caches() -> None:
     """Free all caches. If an object is cached, it will have a callable attribute `cache_clear`
     which will be invoked to purge the function cache."""
+    global __cached_callables__
 
-    for mod in dir(sys.modules["__main__"]):
-        obj = getattr(sys.modules["__main__"], mod)
-        if hasattr(obj, "cache_clear"):
-            obj.cache_clear()
+    namespace = vars(sys.modules["__main__"])
+    size, cache_clears = __cached_callables__
+    if size != len(namespace):
+        # the globals changed (gef (re)loaded, extension script sourced, ...): collect the
+        # cache-clearable objects again, so that this stays proportional to the number of caches
+        # instead of the number of globals, as it runs on every single stop
+        cache_clears = tuple(
+            obj.cache_clear
+            for obj in tuple(namespace.values())
+            if hasattr(obj, "cache_clear")
+        )
+        __cached_callables__ = (len(namespace), cache_clears)
+
+    for cache_clear in cache_clears:
+        cache_clear()
 
     gef.reset_caches()
     return
