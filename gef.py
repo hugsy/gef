@@ -167,29 +167,30 @@ __registered_file_formats__: set[type["FileFormat"]] = set()
 GefMemoryMapProvider = Callable[[], Generator["Section", None, None]]
 
 
-__cached_callables__: tuple[int, tuple[Callable, ...]] = (-1, ())
+__cached_callables__: tuple[int, tuple[tuple[str, Any], ...]] = (-1, ())
 
 
-def reset_all_caches() -> None:
+def reset_all_caches(rescan: bool = False) -> None:
     """Free all caches. If an object is cached, it will have a callable attribute `cache_clear`
     which will be invoked to purge the function cache."""
     global __cached_callables__
 
     namespace = vars(sys.modules["__main__"])
-    size, cache_clears = __cached_callables__
-    if size != len(namespace):
-        # the globals changed (gef (re)loaded, extension script sourced, ...): collect the
-        # cache-clearable objects again, so that this stays proportional to the number of caches
-        # instead of the number of globals, as it runs on every single stop
-        cache_clears = tuple(
-            obj.cache_clear
-            for obj in tuple(namespace.values())
+    size, cached = __cached_callables__
+    if (
+        rescan
+        or size != len(namespace)
+        or any(namespace.get(name) is not obj for name, obj in cached)
+    ):
+        cached = tuple(
+            (name, obj)
+            for name, obj in tuple(namespace.items())
             if hasattr(obj, "cache_clear")
         )
-        __cached_callables__ = (len(namespace), cache_clears)
+        __cached_callables__ = (len(namespace), cached)
 
-    for cache_clear in cache_clears:
-        cache_clear()
+    for _, obj in cached:
+        obj.cache_clear()
 
     gef.reset_caches()
 
@@ -2785,12 +2786,13 @@ class Architecture(ArchitectureBase):
 
     def __get_register(self, regname: str) -> int:
         """Return a register's value."""
-        return self.__get_register_for_selected_frame(
-            regname, gdb.selected_frame().level()
-        )
+        key = (gdb.selected_thread().global_num, gdb.selected_frame().level())
+        return self.__get_register_for_selected_frame(regname, key)
 
     @lru_cache  # noqa: B019
-    def __get_register_for_selected_frame(self, regname: str, hash_key: int) -> int:
+    def __get_register_for_selected_frame(
+        self, regname: str, hash_key: tuple[int, int]
+    ) -> int:
         # 1st chance
         try:
             return parse_address(regname)
@@ -10051,7 +10053,7 @@ class ResetCacheCommand(GenericCommand):
     _syntax_ = _cmdline_
 
     def do_invoke(self, _: list[str]) -> None:
-        reset_all_caches()
+        reset_all_caches(rescan=True)
 
 
 @register
@@ -12127,6 +12129,7 @@ class GefMemoryManager(GefManager):
         self.__maps: list[Section] | None = None
         self.__sorted_maps: list[Section] = []
         self.__sorted_starts: list[int] | None = None
+        self.__overlapping_maps = False
 
     def write(
         self,
@@ -12217,6 +12220,16 @@ class GefMemoryManager(GefManager):
         if starts is None:
             self.__sorted_maps = sorted(self.maps, key=lambda x: x.page_start)
             starts = self.__sorted_starts = [x.page_start for x in self.__sorted_maps]
+            self.__overlapping_maps = any(
+                prev.page_end > cur.page_start
+                for prev, cur in zip(self.__sorted_maps, self.__sorted_maps[1:])
+            )
+
+        if self.__overlapping_maps:
+            return next(
+                (x for x in self.maps if x.page_start <= address < x.page_end), None
+            )
+
         idx = bisect.bisect_right(starts, address) - 1
         if idx < 0:
             return None
