@@ -17,12 +17,11 @@ repos:
   - repo: https://github.com/astral-sh/ty-pre-commit
     rev: v1.5.0
     hooks:
-      - id: ty-check
-        args: [ check ]
-      - id: ty-format
+      - id: ty
+        args: [ ]
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
-    rev: v0.48.0
+    rev: v0.50.1
     hooks:
       - id: markdownlint-docker
         args:
