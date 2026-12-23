@@ -54,6 +54,7 @@ import argparse
 import ast
 import atexit
 import binascii
+import bisect
 import codecs
 import collections
 import configparser
@@ -79,19 +80,14 @@ import tempfile
 import time
 import traceback
 import warnings
+from collections.abc import Callable, Generator, Iterable, Iterator, Sequence
 from functools import lru_cache
 from io import StringIO, TextIOWrapper
 from types import ModuleType
 from typing import (
+    TYPE_CHECKING,
     Any,
-    ByteString,
-    Callable,
-    Generator,
-    Iterable,
-    Iterator,
     NoReturn,
-    Sequence,
-    Type,
     TypeVar,
     cast,
 )
@@ -163,32 +159,47 @@ GEF_PROMPT = "gef➤  "
 GEF_PROMPT_ON = f"\001\033[1;32m\002{GEF_PROMPT}\001\033[0m\002"
 GEF_PROMPT_OFF = f"\001\033[1;31m\002{GEF_PROMPT}\001\033[0m\002"
 
-__registered_commands__: set[Type["GenericCommand"]] = set()
-__registered_functions__: set[Type["GenericFunction"]] = set()
-__registered_architectures__: dict["Elf.Abi | str", Type["Architecture"]] = {}
-__registered_file_formats__: set[Type["FileFormat"]] = set()
+__registered_commands__: set[type["GenericCommand"]] = set()
+__registered_functions__: set[type["GenericFunction"]] = set()
+__registered_architectures__: dict["Elf.Abi | str", type["Architecture"]] = {}
+__registered_file_formats__: set[type["FileFormat"]] = set()
 
 GefMemoryMapProvider = Callable[[], Generator["Section", None, None]]
 
 
-def reset_all_caches() -> None:
+__cached_callables__: tuple[int, tuple[tuple[str, Any], ...]] = (-1, ())
+
+
+def reset_all_caches(rescan: bool = False) -> None:
     """Free all caches. If an object is cached, it will have a callable attribute `cache_clear`
     which will be invoked to purge the function cache."""
+    global __cached_callables__
 
-    for mod in dir(sys.modules["__main__"]):
-        obj = getattr(sys.modules["__main__"], mod)
-        if hasattr(obj, "cache_clear"):
-            obj.cache_clear()
+    namespace = vars(sys.modules["__main__"])
+    size, cached = __cached_callables__
+    if (
+        rescan
+        or size != len(namespace)
+        or any(namespace.get(name) is not obj for name, obj in cached)
+    ):
+        cached = tuple(
+            (name, obj)
+            for name, obj in tuple(namespace.items())
+            if hasattr(obj, "cache_clear")
+        )
+        __cached_callables__ = (len(namespace), cached)
+
+    for _, obj in cached:
+        obj.cache_clear()
 
     gef.reset_caches()
-    return
 
 
 def reset() -> None:
     global gef
 
     arch = None
-    if "gef" in locals().keys():
+    if "gef" in locals():
         reset_all_caches()
         arch = gef.arch
         del gef
@@ -198,7 +209,6 @@ def reset() -> None:
 
     if arch:
         gef.arch = arch
-    return
 
 
 def highlight_text(text: str) -> str:
@@ -212,7 +222,6 @@ def highlight_text(text: str) -> str:
     If RegEx is disabled, split by ANSI codes and 'colorify' each match found
     within the specified string.
     """
-    global gef
 
     # This is not a prompt, so readline special chars are useless
     text = text.replace("\001", "")
@@ -256,7 +265,6 @@ def bufferize(f: Callable) -> Callable:
 
     @functools.wraps(f)
     def wrapper(*args: Any, **kwargs: Any) -> Any:
-        global gef
 
         if gef.ui.stream_buffer:
             return f(*args, **kwargs)
@@ -289,7 +297,7 @@ def _flush_output(content: str) -> None:
                 # never opened, or the user changed the setting during runtime
                 if current:
                     current.close()
-                current = gef.ui.redirect_fd = open(redirect, "wt")
+                current = gef.ui.redirect_fd = open(redirect, "wt")  # noqa: SIM115
             current.write(content)
             current.flush()
             return
@@ -409,7 +417,7 @@ def calling_function(frame: int = 3) -> str | None:
         stack_info = traceback.extract_stack()[-frame]
         return stack_info.name
     except Exception as e:
-        dbg(f"traceback failed with {str(e)}")
+        dbg(f"traceback failed with {e!s}")
         return None
 
 
@@ -446,12 +454,14 @@ def deprecated(solution: str = "") -> Callable:
     """Decorator to add a warning when a command is obsolete and will be removed."""
 
     def decorator(f: Callable) -> Callable:
+        fname: str = getattr(f, "__name__", repr(f))
+
         @functools.wraps(f)
         def wrapper(*args: Any, **kwargs: Any) -> Any:
             caller = inspect.stack()[1]
             caller_file = pathlib.Path(caller.filename)
             caller_loc = caller.lineno
-            msg = f"{caller_file.name}:L{caller_loc} '{f.__name__}' is deprecated and will be removed in a feature release. "
+            msg = f"{caller_file.name}:L{caller_loc} '{fname}' is deprecated and will be removed in a feature release. "
             if not gef:
                 print(msg)
             elif gef.config["gef.show_deprecation_warnings"] is True:
@@ -462,7 +472,7 @@ def deprecated(solution: str = "") -> Callable:
 
         if not wrapper.__doc__:
             wrapper.__doc__ = ""
-        wrapper.__doc__ += f"\r\n`{f.__name__}` is **DEPRECATED** and will be removed in the future.\r\n{solution}"
+        wrapper.__doc__ += f"\r\n`{fname}` is **DEPRECATED** and will be removed in the future.\r\n{solution}"
         return wrapper
 
     return decorator
@@ -484,7 +494,7 @@ def only_if_events_supported(event_type: str) -> Callable:
 
     def wrap(f: Callable) -> Callable:
         def wrapped_f(*args: Any, **kwargs: Any) -> Any:
-            if getattr(gdb, "events") and getattr(gdb.events, event_type):
+            if gdb.events and getattr(gdb.events, event_type):
                 return f(*args, **kwargs)
             warn("GDB events cannot be set")
 
@@ -498,14 +508,25 @@ class classproperty(property):
 
     def __get__(self, cls, owner):
         assert self.fget
-        return classmethod(self.fget).__get__(None, owner)()
+        return self.fget(owner)
 
 
-def FakeExit(*args: Any, **kwargs: Any) -> NoReturn:
-    raise RuntimeWarning
+class ParserExit(Exception):
+    """Raised when a `GefArgumentParser` would have terminated the process."""
+
+    def __init__(self, status: int = 0) -> None:
+        self.status = status
+        super().__init__(status)
 
 
-sys.exit = FakeExit
+class GefArgumentParser(argparse.ArgumentParser):
+    """An `ArgumentParser` that reports `--help` and malformed arguments back to its caller
+    instead of calling `sys.exit()`, which would take GDB down with it."""
+
+    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:
+        if message:
+            gef_print(message.rstrip())
+        raise ParserExit(status)
 
 
 def parse_arguments(
@@ -518,10 +539,11 @@ def parse_arguments(
         return int(x, 0)
 
     def decorator(f: Callable) -> Callable | None:
-        def wrapper(*args: Any, **kwargs: Any) -> Callable:
-            parser = argparse.ArgumentParser(prog=args[0]._cmdline_, add_help=True)
-            for argname in required_arguments:
-                argvalue = required_arguments[argname]
+        parsers: dict[str, argparse.ArgumentParser] = {}
+
+        def build_parser(prog: str) -> argparse.ArgumentParser:
+            parser = GefArgumentParser(prog=prog, add_help=True)
+            for argname, argvalue in required_arguments.items():
                 argtype = type(argvalue)
                 if argtype is int:
                     argtype = int_wrapper
@@ -549,11 +571,10 @@ def parse_arguments(
                         argname, type=argtype, default=argvalue, nargs=nargs
                     )
 
-            for argname in optional_arguments:
+            for argname, argvalue in optional_arguments.items():
                 if isinstance(argname, str) and not argname.startswith("-"):
                     # refuse positional arguments
                     continue
-                argvalue = optional_arguments[argname]
                 argtype = type(argvalue)
                 if isinstance(argname, str):
                     argname = [
@@ -573,7 +594,19 @@ def parse_arguments(
                     continue
                 parser.add_argument(*argname, type=argtype, default=argvalue)
 
-            parsed_args = parser.parse_args(*(args[1:]))
+            return parser
+
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
+            # the parser only depends on the command it decorates, so build it once: creating one
+            # costs a few `gettext` lookups, on every single invocation of the command
+            prog = args[0]._cmdline_
+            parser = parsers.get(prog)
+            if parser is None:
+                parser = parsers[prog] = build_parser(prog)
+            try:
+                parsed_args = parser.parse_args(*(args[1:]))
+            except ParserExit:
+                return None
             kwargs["arguments"] = parsed_args
             return f(*args, **kwargs)
 
@@ -682,9 +715,8 @@ class Address:
 
     def __init__(self, **kwargs: Any) -> None:
         self.value: int = kwargs.get("value", 0)
-        self.section: "Section" = kwargs.get("section", None)
-        self.info: "Zone" = kwargs.get("info", None)
-        return
+        self.section: Section | None = kwargs.get("section", None)
+        self.info: Zone | None = kwargs.get("info", None)
 
     def __str__(self) -> str:
         value = format_address(self.value)
@@ -722,9 +754,7 @@ class Address:
 
     @property
     def valid(self) -> bool:
-        return any(
-            map(lambda x: x.page_start <= self.value < x.page_end, gef.memory.maps)
-        )
+        return gef.memory.lookup(self.value) is not None
 
 
 class Permission(enum.Flag):
@@ -797,7 +827,7 @@ class Permission(enum.Flag):
             raise ValueError(
                 "Permission filters must have three characters matching [r?-][w?-][x?-]"
             )
-        perms: list["Permission"] = [cls(0)]
+        perms: list[Permission] = [cls(0)]
 
         for k in range(3):
             for i in range(len(perms)):
@@ -820,7 +850,6 @@ class Section:
         self.permission: Permission = kwargs.get("permission", Permission(0))
         self.inode: int = kwargs.get("inode", 0)
         self.path: str = kwargs.get("path", "")
-        return
 
     def is_readable(self) -> bool:
         return bool(self.permission & Permission.READ)
@@ -905,10 +934,11 @@ class Section:
     def __repr__(self) -> str:
         return str(self)
 
-    def __eq__(self, other: "Section") -> bool:
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, Section):
+            return NotImplemented
         return (
-            other
-            and self.page_start == other.page_start
+            self.page_start == other.page_start
             and self.size == other.size
             and self.permission == other.permission
             and self.path == other.path
@@ -947,15 +977,20 @@ class FileFormatSection:
 class FileFormat:
     name: str
     path: pathlib.Path
-    entry_point: int
-    checksec: dict[str, bool]
     sections: list[FileFormatSection]
+
+    if TYPE_CHECKING:
+        # Mandatory as well, but inheriting classes may define them as read-only properties
+        @property
+        def entry_point(self) -> int: ...
+
+        @property
+        def checksec(self) -> dict[str, bool]: ...
 
     def __init__(self, path: str | pathlib.Path) -> None:
         raise NotImplementedError
 
-    def __init_subclass__(cls: Type["FileFormat"], **kwargs):
-        global __registered_file_formats__
+    def __init_subclass__(cls: type["FileFormat"], **kwargs):
         super().__init_subclass__(**kwargs)
         required_attributes = (
             "name",
@@ -969,10 +1004,9 @@ class FileFormat:
                     f"File format '{cls.__name__}' is invalid: missing attribute '{attr}'"
                 )
         __registered_file_formats__.add(cls)
-        return
 
     @classmethod
-    def is_valid(cls, _: pathlib.Path) -> bool:
+    def is_valid(cls, path: pathlib.Path) -> bool:
         raise NotImplementedError
 
     def __str__(self) -> str:
@@ -1129,7 +1163,6 @@ class Elf(FileFormat):
             self.shdrs = []
             for i in range(self.e_shnum):
                 self.shdrs.append(Shdr(self, self.e_shoff + self.e_shentsize * i))
-        return
 
     def read(self, size: int) -> bytes:
         return self.fd.read(size)
@@ -1177,16 +1210,11 @@ class Elf(FileFormat):
             ) -> bool:
                 cmd = [
                     readelf,
-                ]
-                cmd += opt.split()
-                cmd += [
+                    *opt.split(),
                     filename,
                 ]
                 lines = gef_execute_external(cmd, as_list=True)
-                for line in lines:
-                    if re.search(pattern, line):
-                        return True
-                return False
+                return any(re.search(pattern, line) for line in lines)
 
             abspath = str(self.path.absolute())
             readelf = gef.session.constants["readelf"]
@@ -1295,7 +1323,7 @@ class Phdr:
         UNKNOWN_PHDR = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int) -> "Phdr.Type":
+        def _missing_(cls, value: object) -> "Phdr.Type":
             return cls.UNKNOWN_PHDR
 
     class Flags(enum.IntFlag):
@@ -1386,7 +1414,7 @@ class Shdr:
         UNKNOWN_SHDR = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int) -> "Shdr.Type":
+        def _missing_(cls, value: object) -> "Shdr.Type":
             return cls.UNKNOWN_SHDR
 
     class Flags(enum.IntFlag):
@@ -1408,7 +1436,7 @@ class Shdr:
         UNKNOWN_FLAG = 0xFFFFFFFF
 
         @classmethod
-        def _missing_(cls, _: int):
+        def _missing_(cls, value: object):
             return cls.UNKNOWN_FLAG
 
     sh_name: int
@@ -1488,7 +1516,6 @@ class Instruction:
             operands,
             opcodes,
         )
-        return
 
     # Allow formatting an instruction with {:o} to show opcodes.
     # The number of bytes to display can be configured, e.g. {:4o} to only show 4 bytes of the opcodes
@@ -1532,7 +1559,7 @@ class GlibcHeapInfo:
     """Glibc heap_info struct"""
 
     @staticmethod
-    def heap_info_t() -> Type[ctypes.Structure]:
+    def heap_info_t() -> type[ctypes.Structure]:
         assert gef.libc.version
 
         class heap_info_cls(ctypes.Structure):
@@ -1540,7 +1567,7 @@ class GlibcHeapInfo:
 
         pointer = ctypes.c_uint64 if gef.arch.ptrsize == 8 else ctypes.c_uint32
         pad_size = -5 * gef.arch.ptrsize & (gef.heap.malloc_alignment - 1)
-        fields = [
+        fields: list[tuple[str, Any]] = [
             ("ar_ptr", ctypes.POINTER(GlibcArena.malloc_state_t())),
             ("prev", ctypes.POINTER(heap_info_cls)),
             ("size", pointer),
@@ -1560,7 +1587,6 @@ class GlibcHeapInfo:
             parse_address(f"&{addr}") if isinstance(addr, str) else addr
         )
         self.reset()
-        return
 
     def reset(self):
         self._sizeof = ctypes.sizeof(GlibcHeapInfo.heap_info_t())
@@ -1568,7 +1594,6 @@ class GlibcHeapInfo:
             self.__address, ctypes.sizeof(GlibcHeapInfo.heap_info_t())
         )
         self._heap_info = GlibcHeapInfo.heap_info_t().from_buffer_copy(self._data)
-        return
 
     def __getattr__(self, item: Any) -> Any:
         if item in dir(self._heap_info):
@@ -1632,9 +1657,9 @@ class GlibcArena:
         return not (gef and gef.libc.version and gef.libc.version >= (2, 43))
 
     @staticmethod
-    def malloc_state_t() -> Type[ctypes.Structure]:
+    def malloc_state_t() -> type[ctypes.Structure]:
         pointer = ctypes.c_uint64 if gef and gef.arch.ptrsize == 8 else ctypes.c_uint32
-        fields = [
+        fields: list[tuple[str, Any]] = [
             ("mutex", ctypes.c_uint32),
             ("flags", ctypes.c_uint32),
         ]
@@ -1674,7 +1699,6 @@ class GlibcArena:
             # if `find_main_arena_addr` throws `gdb.error` on symbol lookup:
             # it means the session is not started, so just propagate the exception
         self.reset()
-        return
 
     def reset(self):
         self._sizeof = ctypes.sizeof(GlibcArena.malloc_state_t())
@@ -1682,7 +1706,6 @@ class GlibcArena:
             self.__address, ctypes.sizeof(GlibcArena.malloc_state_t())
         )
         self.__arena = GlibcArena.malloc_state_t().from_buffer_copy(self._data)
-        return
 
     def __abs__(self) -> int:
         return self.__address
@@ -1705,7 +1728,9 @@ class GlibcArena:
             yield current_arena
         return
 
-    def __eq__(self, other: "GlibcArena") -> bool:
+    def __eq__(self, other: object) -> bool:
+        if not isinstance(other, (GlibcArena, int)):
+            return NotImplemented
         return self.__address == int(other)
 
     def __str__(self) -> str:
@@ -1841,7 +1866,7 @@ class GlibcArena:
                     return False
                 cur_arena = GlibcArena(f"*{cur_arena.next:#x}")
         except Exception as e:
-            dbg(f"GlibcArena.verify({addr:#x}) failed: {str(e)}")
+            dbg(f"GlibcArena.verify({addr:#x}) failed: {e!s}")
             return False
         return True
 
@@ -1872,7 +1897,7 @@ class GlibcChunk:
             )
 
     @staticmethod
-    def malloc_chunk_t() -> Type[ctypes.Structure]:
+    def malloc_chunk_t() -> type[ctypes.Structure]:
         pointer = ctypes.c_uint64 if gef and gef.arch.ptrsize == 8 else ctypes.c_uint32
 
         class malloc_chunk_cls(ctypes.Structure):
@@ -1899,7 +1924,6 @@ class GlibcChunk:
         self.size_addr = int(self.data_address - ptrsize)
         self.prev_size_addr = self.base_address
         self.reset()
-        return
 
     def reset(self):
         self._sizeof = ctypes.sizeof(GlibcChunk.malloc_chunk_t())
@@ -1907,7 +1931,6 @@ class GlibcChunk:
             self.base_address, ctypes.sizeof(GlibcChunk.malloc_chunk_t())
         )
         self._chunk = GlibcChunk.malloc_chunk_t().from_buffer_copy(self._data)
-        return
 
     @property
     def prev_size(self) -> int:
@@ -2004,7 +2027,7 @@ class GlibcChunk:
             return True
 
         next_chunk = self.get_next_chunk()
-        return True if next_chunk.has_p_bit() else False
+        return bool(next_chunk.has_p_bit())
 
     def __str_sizes(self) -> str:
         msg = []
@@ -2123,27 +2146,22 @@ def titlify(text: str, color: str | None = None, msg_color: str | None = None) -
 def dbg(msg: str) -> None:
     if gef.config["gef.debug"] is True:
         gef_print(f"{Color.colorify('[=]', 'bold cyan')} {msg}")
-    return
 
 
 def err(msg: str) -> None:
     gef_print(f"{Color.colorify('[!]', 'bold red')} {msg}")
-    return
 
 
 def warn(msg: str) -> None:
     gef_print(f"{Color.colorify('[*]', 'bold yellow')} {msg}")
-    return
 
 
 def ok(msg: str) -> None:
     gef_print(f"{Color.colorify('[+]', 'bold green')} {msg}")
-    return
 
 
 def info(msg: str) -> None:
     gef_print(f"{Color.colorify('[+]', 'bold blue')} {msg}")
-    return
 
 
 def push_context_message(level: str, message: str) -> None:
@@ -2202,7 +2220,6 @@ def show_last_exception() -> None:
 
     gef_print(HORIZONTAL_LINE * 80)
     gef_print("")
-    return
 
 
 def gef_pystring(x: bytes) -> str:
@@ -2225,7 +2242,7 @@ def gef_pybytes(x: str) -> bytes:
     return bytes(str(x), encoding="utf-8")
 
 
-@lru_cache()
+@lru_cache
 def which(program: str) -> pathlib.Path:
     """Locate a command on the filesystem."""
     res = shutil.which(program)
@@ -2258,7 +2275,7 @@ def style_byte(b: int, color: bool = True) -> str:
 
 
 def hexdump(
-    source: ByteString,
+    source: bytes | bytearray | memoryview,
     length: int = 0x10,
     separator: str = ".",
     show_raw: bool = False,
@@ -2323,11 +2340,9 @@ class DisableContextOutputContext:
     def __enter__(self) -> None:
         self.__was_hidden = gef.ui.context_hidden
         hide_context()
-        return
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         gef.ui.context_hidden = self.__was_hidden
-        return
 
 
 def _run_until_first_solib_event(argv: list[str]) -> None:
@@ -2340,7 +2355,6 @@ def _run_until_first_solib_event(argv: list[str]) -> None:
             gdb.execute(f"run {' '.join(argv)}")
     finally:
         gdb.execute(f"set stop-on-solib-events {previous or 0}")
-    return
 
 
 class RedirectOutputContext:
@@ -2348,7 +2362,6 @@ class RedirectOutputContext:
         if " " in to_file:
             raise ValueError("Target filepath cannot contain spaces")
         self.redirection_target_file = to_file
-        return
 
     def __enter__(self) -> None:
         """Redirect all GDB output to `to_file` parameter. By default, `to_file` redirects to `/dev/null`."""
@@ -2360,16 +2373,14 @@ class RedirectOutputContext:
             gdb.execute("set logging enabled on")
         else:
             gdb.execute("set logging on")
-        return
 
-    def __exit__(self, *exc: Any) -> None:
+    def __exit__(self, *exc: object) -> None:
         """Disable the output redirection, if any."""
         if GDB_VERSION >= (12, 0):
             gdb.execute("set logging enabled off")
         else:
             gdb.execute("set logging off")
         gdb.execute("set logging redirect off")
-        return
 
 
 def enable_redirect_output(to_file: str = "/dev/null") -> None:
@@ -2384,7 +2395,6 @@ def enable_redirect_output(to_file: str = "/dev/null") -> None:
         gdb.execute("set logging enabled on")
     else:
         gdb.execute("set logging on")
-    return
 
 
 def disable_redirect_output() -> None:
@@ -2394,7 +2404,6 @@ def disable_redirect_output() -> None:
     else:
         gdb.execute("set logging off")
     gdb.execute("set logging redirect off")
-    return
 
 
 @deprecated("use `pathlib.Path(...).mkdir()`")
@@ -2406,7 +2415,7 @@ def gef_makedirs(path: str, mode: int = 0o755) -> pathlib.Path:
     return fpath.absolute()
 
 
-@lru_cache()
+@lru_cache
 def gdb_lookup_symbol(sym: str) -> tuple[gdb.Symtab_and_line, ...] | None:
     """Fetch the proper symbol or None if not defined."""
     try:
@@ -2557,7 +2566,12 @@ def gef_disassemble(
 
 
 def gef_execute_external(
-    command: Sequence[str], as_list: bool = False, **kwargs: Any
+    command: Sequence[str | bytes | os.PathLike[str] | os.PathLike[bytes]]
+    | bytes
+    | os.PathLike[str]
+    | os.PathLike[bytes],
+    as_list: bool = False,
+    **kwargs: Any,
 ) -> str | list[str]:
     """Execute an external command and return the result."""
     res = subprocess.check_output(
@@ -2578,7 +2592,6 @@ def gef_execute_gdb_script(commands: str) -> None:
     if fname.is_file() and os.access(fname, os.R_OK):
         gdb.execute(f"source {fname}")
         fname.unlink()
-    return
 
 
 @deprecated("Use Elf(fname).checksec()")
@@ -2646,13 +2659,13 @@ def flags_to_human(reg_value: int, value_table: dict[int, str]) -> str:
     return f"[{' '.join(flags)}]"
 
 
-@lru_cache()
+@lru_cache
 def get_section_base_address(name: str) -> int | None:
     section = process_lookup_path(name)
     return section.page_start if section else None
 
 
-@lru_cache()
+@lru_cache
 def get_zone_base_address(name: str) -> int | None:
     zone = file_lookup_name_path(name, get_filepath())
     return zone.zone_start if zone else None
@@ -2664,7 +2677,7 @@ def get_zone_base_address(name: str) -> int | None:
 
 
 @deprecated("Using the decorator `register_architecture` is unnecessary")
-def register_architecture(cls: Type["Architecture"]) -> Type["Architecture"]:
+def register_architecture(cls: type["Architecture"]) -> type["Architecture"]:
     return cls
 
 
@@ -2673,16 +2686,14 @@ class ArchitectureBase:
 
     aliases: tuple[str | Elf.Abi, ...] = ()
 
-    def __init_subclass__(cls: Type["ArchitectureBase"], **kwargs):
-        global __registered_architectures__
+    def __init_subclass__(cls: type["ArchitectureBase"], **kwargs):
         super().__init_subclass__(**kwargs)
-        for key in getattr(cls, "aliases"):
+        for key in cls.aliases:
             if issubclass(cls, Architecture):
                 if isinstance(key, str):
                     __registered_architectures__[key.lower()] = cls
                 else:
                     __registered_architectures__[key] = cls
-        return
 
 
 class Architecture(ArchitectureBase):
@@ -2690,12 +2701,10 @@ class Architecture(ArchitectureBase):
 
     # Mandatory defined attributes by inheriting classes
     arch: str
-    mode: str
     all_registers: tuple[str, ...]
     nop_insn: bytes
     return_register: str
     flag_register: str | None
-    instruction_length: int | None
     flags_table: dict[int, str]
     syscall_register: str | None
     syscall_instructions: tuple[str, ...]
@@ -2703,9 +2712,18 @@ class Architecture(ArchitectureBase):
 
     # Optionally defined attributes
     _ptrsize: int | None = None
+    _ptrsize_cache: int | None = None
     _endianness: Endianness | None = None
     special_registers: tuple[()] | tuple[str, ...] = ()
     maps: GefMemoryMapProvider | None = None
+
+    if TYPE_CHECKING:
+        # Mandatory as well, but inheriting classes may define them as read-only properties
+        @property
+        def mode(self) -> str: ...
+
+        @property
+        def instruction_length(self) -> int | None: ...
 
     def __init_subclass__(cls, **kwargs):
         super().__init_subclass__(**kwargs)
@@ -2721,13 +2739,11 @@ class Architecture(ArchitectureBase):
             "flags_table",
             "function_parameters",
         )
-        if not all(map(lambda x: hasattr(cls, x), attributes)):
+        if not all(hasattr(cls, x) for x in attributes):
             raise NotImplementedError
 
     def __str__(self) -> str:
-        return (
-            f"Architecture({self.arch}, {self.mode or 'None'}, {repr(self.endianness)})"
-        )
+        return f"Architecture({self.arch}, {self.mode or 'None'}, {self.endianness!r})"
 
     def __repr__(self) -> str:
         return self.__str__()
@@ -2766,18 +2782,17 @@ class Architecture(ArchitectureBase):
 
     def reset_caches(self) -> None:
         self.__get_register_for_selected_frame.cache_clear()
-        return
+        self._ptrsize_cache = None
 
     def __get_register(self, regname: str) -> int:
         """Return a register's value."""
-        curframe = gdb.selected_frame()
-        key = curframe.pc() ^ int(
-            curframe.read_register("sp")
-        )  # todo: check when/if gdb.Frame implements `level()`
-        return self.__get_register_for_selected_frame(regname, int(key))
+        key = (gdb.selected_thread().global_num, gdb.selected_frame().level())
+        return self.__get_register_for_selected_frame(regname, key)
 
-    @lru_cache()
-    def __get_register_for_selected_frame(self, regname: str, hash_key: int) -> int:
+    @lru_cache  # noqa: B019
+    def __get_register_for_selected_frame(
+        self, regname: str, hash_key: tuple[int, int]
+    ) -> int:
         # 1st chance
         try:
             return parse_address(regname)
@@ -2884,18 +2899,15 @@ class RISCV(Architecture):
 
     def is_ret(self, insn: Instruction) -> bool:
         mnemo = insn.mnemonic
-        if mnemo == "ret":
-            return True
-        elif (
-            mnemo == "jalr"
+        return bool(
+            mnemo == "ret"
+            or mnemo == "jalr"
             and insn.operands[0] == "zero"
             and insn.operands[1] == "ra"
             and insn.operands[2] == 0
-        ):
-            return True
-        elif mnemo == "c.jalr" and insn.operands[0] == "ra":
-            return True
-        return False
+            or mnemo == "c.jalr"
+            and insn.operands[0] == "ra"
+        )
 
     @classmethod
     def mprotect_asm(cls, addr: int, size: int, perm: Permission) -> str:
@@ -3010,7 +3022,7 @@ class ARM(Architecture):
 
     nop_insn = b"\x00\xf0\x20\xe3"  # hint #0
     return_register = "$r0"
-    flag_register: str = "$cpsr"
+    flag_register = "$cpsr"
     flags_table = {
         31: "negative",
         30: "zero",
@@ -3030,7 +3042,7 @@ class ARM(Architecture):
         return is_alive() and (self.cpsr & (1 << 5) == 1)
 
     @property
-    def pc(self) -> int | None:
+    def pc(self) -> int:
         pc = gef.arch.register("$pc")
         if self.is_thumb():
             pc += 1
@@ -3040,6 +3052,7 @@ class ARM(Architecture):
     def cpsr(self) -> int:
         if not is_alive():
             raise RuntimeError("Cannot get CPSR, program not started?")
+        assert self.flag_register
         return gef.arch.register(self.flag_register)
 
     @property
@@ -3076,6 +3089,7 @@ class ARM(Architecture):
         # https://www.botskool.com/user-pages/tutorials/electronics/arm-7-tutorial-part-1
         if val is None:
             reg = self.flag_register
+            assert reg
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
 
@@ -3090,7 +3104,8 @@ class ARM(Architecture):
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
         # ref: https://www.davespace.co.uk/arm/introduction-to-arm/conditional.html
-        flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        flags = {self.flags_table[k]: k for k in self.flags_table}
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
 
@@ -3238,6 +3253,7 @@ class AARCH64(ARM):
     def flag_register_to_human(self, val: int | None = None) -> str:
         # https://events.linuxfoundation.org/sites/events/files/slides/KoreaLinuxForum-2014.pdf
         reg = self.flag_register
+        assert reg
         if not val:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3253,13 +3269,22 @@ class AARCH64(ARM):
     @property
     def ptrsize(self) -> int:
         """Determine the size of pointer from the current CPU mode"""
+        if self._ptrsize_cache is not None:
+            return self._ptrsize_cache
         if not is_alive():
             return 8
-        if self.is_aarch32():
-            return 4
-        if self.is_thumb32():
-            return 2
-        return 8
+        # `is_aarch32()`/`is_thumb32()` would read `cpsr` from the target up to 4 times, and
+        # `ptrsize` is called for every address formatted/aligned: read it once, cache it until
+        # the next stop.
+        cpsr = self.cpsr
+        if (cpsr & (1 << 4) != 0) and (cpsr & (1 << 5) == 0):
+            res = 4
+        elif (cpsr & (1 << 4) == 1) and (cpsr & (1 << 5) == 1):
+            res = 2
+        else:
+            res = 8
+        self._ptrsize_cache = res
+        return res
 
     @classmethod
     def mprotect_asm(cls, addr: int, size: int, perm: Permission) -> str:
@@ -3337,7 +3362,7 @@ class X86(Architecture):
     mode = "32"
 
     nop_insn = b"\x90"
-    flag_register: str = "$eflags"
+    flag_register = "$eflags"
     # fmt: off
     special_registers = (
         "$cs", "$ss", "$ds", "$es", "$fs", "$gs",
@@ -3371,6 +3396,7 @@ class X86(Architecture):
 
     def flag_register_to_human(self, val: int | None = None) -> str:
         reg = self.flag_register
+        assert reg
         if val is None:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3425,7 +3451,8 @@ class X86(Architecture):
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
         # all kudos to fG! (https://github.com/gdbinit/Gdbinit/blob/master/gdbinit#L1654)
-        flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        flags = {self.flags_table[k]: k for k in self.flags_table}
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
 
         taken, reason = False, ""
@@ -3540,11 +3567,11 @@ class X86_64(X86):
         "$rax", "$rbx", "$rcx", "$rdx", "$rsp", "$rbp", "$rsi", "$rdi", "$rip",
         "$r8", "$r9", "$r10", "$r11", "$r12", "$r13", "$r14", "$r15", )
     # fmt: on
-    all_registers = gpr_registers + (X86.flag_register,) + X86.special_registers
+    all_registers = (*gpr_registers, "$eflags", *X86.special_registers)
     return_register = "$rax"
-    function_parameters = ["$rdi", "$rsi", "$rdx", "$rcx", "$r8", "$r9"]
+    function_parameters = ("$rdi", "$rsi", "$rdx", "$rcx", "$r8", "$r9")
     syscall_register = "$rax"
-    syscall_instructions = ["syscall"]
+    syscall_instructions = ("syscall",)
     # We don't want to inherit x86's stack based param getter
     get_ith_parameter = Architecture.get_ith_parameter
     _ptrsize = 8
@@ -3594,7 +3621,7 @@ class PowerPC(Architecture):
     instruction_length = 4
     nop_insn = b"\x60\x00\x00\x00"  # https://developer.ibm.com/articles/l-ppc/
     return_register = "$r0"
-    flag_register: str = "$cr"
+    flag_register = "$cr"
     flags_table = {
         3: "negative[0]",
         2: "positive[0]",
@@ -3615,6 +3642,7 @@ class PowerPC(Architecture):
         # https://www.cebix.net/downloads/bebox/pem32b.pdf (% 2.1.3)
         if val is None:
             reg = self.flag_register
+            assert reg
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
 
@@ -3631,7 +3659,8 @@ class PowerPC(Architecture):
 
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
-        flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        flags = {self.flags_table[k]: k for k in self.flags_table}
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
         if mnemo == "beq":
@@ -3718,7 +3747,7 @@ class SPARC(Architecture):
     instruction_length = 4
     nop_insn = b"\x00\x00\x00\x00"  # sethi 0, %g0
     return_register = "$i0"
-    flag_register: str = "$psr"
+    flag_register = "$psr"
     flags_table = {
         23: "negative",
         22: "zero",
@@ -3742,6 +3771,7 @@ class SPARC(Architecture):
     def flag_register_to_human(self, val: int | None = None) -> str:
         # https://www.gaisler.com/doc/sparcv8.pdf
         reg = self.flag_register
+        assert reg
         if val is None:
             val = gef.arch.register(reg)
         return flags_to_human(val, self.flags_table)
@@ -3777,7 +3807,8 @@ class SPARC(Architecture):
 
     def is_branch_taken(self, insn: Instruction) -> tuple[bool, str]:
         mnemo = insn.mnemonic
-        flags = dict((self.flags_table[k], k) for k in self.flags_table)
+        flags = {self.flags_table[k]: k for k in self.flags_table}
+        assert self.flag_register
         val = gef.arch.register(self.flag_register)
         taken, reason = False, ""
 
@@ -3888,12 +3919,12 @@ class SPARC64(SPARC):
     arch = "SPARC"
     mode = "V9"
     # fmt: off
-    all_registers = [
+    all_registers = (
         "$g0", "$g1", "$g2", "$g3", "$g4", "$g5", "$g6", "$g7",
         "$o0", "$o1", "$o2", "$o3", "$o4", "$o5", "$o7",
         "$l0", "$l1", "$l2", "$l3", "$l4", "$l5", "$l6", "$l7",
         "$i0", "$i1", "$i2", "$i3", "$i4", "$i5", "$i7",
-        "$pc", "$npc", "$sp", "$fp", "$state", ]
+        "$pc", "$npc", "$sp", "$fp", "$state", )
     # fmt: on
 
     flag_register = "$state"  # sparcv9.pdf, 5.1.5.1 (ccr)
@@ -3904,7 +3935,7 @@ class SPARC64(SPARC):
         32: "carry",
     }
 
-    syscall_instructions = ["t 0x6d"]
+    syscall_instructions = ("t 0x6d",)
 
     @classmethod
     def mprotect_asm(cls, addr: int, size: int, perm: Permission) -> str:
@@ -4062,7 +4093,6 @@ def copy_to_clipboard(data: bytes) -> None:
         p.stdin.write(data)
         p.stdin.close()
         p.wait()
-    return
 
 
 def use_stdtype() -> str:
@@ -4174,11 +4204,10 @@ def is_running_in_rr() -> bool:
 
 
 def is_target_coredump() -> bool:
-    global gef
     if gef.session.coredump_mode is not None:
         return gef.session.coredump_mode
     lines = (gdb.execute("maintenance info section", to_string=True) or "").splitlines()
-    is_coredump_mode = any(map(lambda line: line.startswith("Core file: "), lines))
+    is_coredump_mode = any(line.startswith("Core file: ") for line in lines)
     gef.session.coredump_mode = is_coredump_mode
     return is_coredump_mode
 
@@ -4200,7 +4229,7 @@ def get_function_length(sym: str) -> int:
     return end_addr - start_addr
 
 
-@lru_cache()
+@lru_cache
 def get_info_files() -> list[Zone]:
     """Retrieve all the files loaded by debuggee."""
     lines = (gdb.execute("info files", to_string=True) or "").splitlines()
@@ -4234,18 +4263,13 @@ def process_lookup_address(address: int) -> Section | None:
         err("Process is not running")
         return None
 
-    if is_x86():
-        if is_in_x86_kernel(address):
-            return None
+    if is_x86() and is_in_x86_kernel(address):
+        return None
 
-    for sect in gef.memory.maps:
-        if sect.page_start <= address < sect.page_end:
-            return sect
-
-    return None
+    return gef.memory.lookup(address)
 
 
-@lru_cache()
+@lru_cache
 def process_lookup_path(name: str, perm: Permission = Permission.ALL) -> Section | None:
     """Look up for a path in the process memory mapping.
     Return a Section object if found, None otherwise."""
@@ -4253,13 +4277,12 @@ def process_lookup_path(name: str, perm: Permission = Permission.ALL) -> Section
         err("Process is not running")
         return None
 
-    matches: dict[str, Section] = dict()
+    matches: dict[str, Section] = {}
     for sect in gef.memory.maps:
         filename = pathlib.Path(sect.path).name
 
-        if name in filename and sect.permission & perm:
-            if sect.path not in matches.keys():
-                matches[sect.path] = sect
+        if name in filename and sect.permission & perm and sect.path not in matches:
+            matches[sect.path] = sect
 
     matches_count = len(matches)
 
@@ -4269,15 +4292,15 @@ def process_lookup_path(name: str, perm: Permission = Permission.ALL) -> Section
     if matches_count > 1:
         warn(f"{matches_count} matches! You should probably refine your search!")
 
-        for x in matches.keys():
+        for x in matches:
             warn(f"- '{x}'")
 
         warn("Returning the first match")
 
-    return list(matches.values())[0]
+    return next(iter(matches.values()))
 
 
-@lru_cache()
+@lru_cache
 def file_lookup_name_path(name: str, path: str) -> Zone | None:
     """Look up a file by name and path.
     Return a Zone object if found, None otherwise."""
@@ -4287,7 +4310,7 @@ def file_lookup_name_path(name: str, path: str) -> Zone | None:
     return None
 
 
-@lru_cache()
+@lru_cache
 def file_lookup_address(address: int) -> Zone | None:
     """Look up for a file by its address.
     Return a Zone object if found, None otherwise."""
@@ -4297,7 +4320,7 @@ def file_lookup_address(address: int) -> Zone | None:
     return None
 
 
-@lru_cache()
+@lru_cache
 def lookup_address(address: int) -> Address:
     """Try to find the address in the process address space.
     Return an Address object, with validity flag set based on success."""
@@ -4309,7 +4332,7 @@ def lookup_address(address: int) -> Address:
     return Address(value=address, section=sect, info=info)
 
 
-def xor(data: ByteString, key: str) -> bytearray:
+def xor(data: bytes | bytearray | memoryview, key: str) -> bytearray:
     """Return `data` xor-ed with `key`."""
     key_raw = binascii.unhexlify(key.lstrip("0x"))
     return bytearray(x ^ y for x, y in zip(data, itertools.cycle(key_raw)))
@@ -4324,14 +4347,13 @@ def is_hex(pattern: str) -> bool:
 
 def continue_handler(_: "gdb.ContinueEvent") -> None:
     """GDB event handler for new object continue cases."""
-    return
+    gef.arch.reset_caches()
 
 
 def hook_stop_handler(_: "gdb.StopEvent") -> None:
     """GDB event handler for stop cases."""
     reset_all_caches()
     gdb.execute("context")
-    return
 
 
 def new_objfile_handler(evt: "gdb.NewObjFileEvent | None") -> None:
@@ -4355,7 +4377,7 @@ def new_objfile_handler(evt: "gdb.NewObjFileEvent | None") -> None:
         FileFormatClasses = list(
             filter(lambda fmtcls: fmtcls.is_valid(target), __registered_file_formats__)
         )
-        GuessedFileFormatClass: Type[FileFormat] = (
+        GuessedFileFormatClass: type[FileFormat] = (
             FileFormatClasses.pop() if len(FileFormatClasses) else Elf
         )
         binary = GuessedFileFormatClass(target)
@@ -4369,15 +4391,13 @@ def new_objfile_handler(evt: "gdb.NewObjFileEvent | None") -> None:
         # will give us the string 'system-supplied DSO' as a path.
         # This is normal, so we shouldn't warn the user about it
         if "system-supplied DSO" not in path:
-            warn(f"Failed to find objfile or not a valid file format: {str(fne)}")
+            warn(f"Failed to find objfile or not a valid file format: {fne!s}")
     except RuntimeError as re:
-        warn(f"Not a valid file format: {str(re)}")
-    return
+        warn(f"Not a valid file format: {re!s}")
 
 
 def exit_handler(_: "gdb.ExitedEvent") -> None:
     """GDB event handler for exit cases."""
-    global gef
     # flush the caches
     reset_all_caches()
 
@@ -4405,13 +4425,11 @@ def exit_handler(_: "gdb.ExitedEvent") -> None:
 def memchanged_handler(_: "gdb.MemoryChangedEvent") -> None:
     """GDB event handler for mem changes cases."""
     reset_all_caches()
-    return
 
 
 def regchanged_handler(_: "gdb.RegisterChangedEvent") -> None:
     """GDB event handler for reg changes cases."""
     reset_all_caches()
-    return
 
 
 def get_terminal_size() -> tuple[int, int]:
@@ -4441,43 +4459,43 @@ def get_terminal_size() -> tuple[int, int]:
 
         try:
             tty_rows, tty_columns, _, _ = struct.unpack(
-                "hhhh", fcntl.ioctl(1, termios.TIOCGWINSZ, "12345678")
-            )  # type: ignore
+                "hhhh", fcntl.ioctl(1, termios.TIOCGWINSZ, b"12345678")
+            )
             return tty_rows, tty_columns
         except OSError:
             return 600, 100
 
 
-@lru_cache()
+@lru_cache
 def is_64bit() -> bool:
     """Checks if current target is 64bit."""
     return gef.arch.ptrsize == 8
 
 
-@lru_cache()
+@lru_cache
 def is_32bit() -> bool:
     """Checks if current target is 32bit."""
     return gef.arch.ptrsize == 4
 
 
-@lru_cache()
+@lru_cache
 def is_x86_64() -> bool:
     """Checks if current target is x86-64"""
     return Elf.Abi.X86_64 in gef.arch.aliases
 
 
-@lru_cache()
+@lru_cache
 def is_x86_32():
     """Checks if current target is an x86-32"""
     return Elf.Abi.X86_32 in gef.arch.aliases
 
 
-@lru_cache()
+@lru_cache
 def is_x86() -> bool:
     return is_x86_32() or is_x86_64()
 
 
-@lru_cache()
+@lru_cache
 def is_arch(arch: Elf.Abi) -> bool:
     return arch in gef.arch.aliases
 
@@ -4489,7 +4507,6 @@ def reset_architecture(arch: str | None = None) -> None:
     If no architecture is specified, then GEF will attempt to determine automatically based on the current
     ELF target. If this fails, an `OSError` exception will occur.
     """
-    global gef
     arches = __registered_architectures__
 
     # check if the architecture is forced by parameter
@@ -4526,7 +4543,7 @@ def reset_architecture(arch: str | None = None) -> None:
     warn("Did not find any way to guess the correct architecture :(")
 
 
-@lru_cache()
+@lru_cache
 def cached_lookup_type(_type: str) -> gdb.Type | None:
     try:
         return gdb.lookup_type(_type).strip_typedefs()
@@ -4561,8 +4578,6 @@ def clear_screen(tty: str = "") -> None:
         pathlib.Path(tty).write_text(clean_sequence)
     else:
         sys.stdout.write(clean_sequence)
-
-    return
 
 
 def format_address(addr: int) -> str:
@@ -4643,7 +4658,7 @@ def de_bruijn(alphabet: bytes, n: int) -> Generator[int, None, None]:
 
 def generate_cyclic_pattern(length: int, cycle: int = 4) -> bytearray:
     """Create a `length` byte bytearray of a de Bruijn cyclic pattern."""
-    charset = bytearray(b"abcdefghijklmnopqrstuvwxyz")
+    charset = b"abcdefghijklmnopqrstuvwxyz"
     return bytearray(itertools.islice(de_bruijn(charset, cycle), length))
 
 
@@ -4653,11 +4668,11 @@ def safe_parse_and_eval(value: str) -> "gdb.Value | None":
     try:
         return gdb.parse_and_eval(value)
     except gdb.error as e:
-        dbg(f"gdb.parse_and_eval() failed, reason: {str(e)}")
+        dbg(f"gdb.parse_and_eval() failed, reason: {e!s}")
     return None
 
 
-@lru_cache()
+@lru_cache
 def dereference(addr: int) -> "gdb.Value | None":
     """GEF wrapper for gdb dereference function."""
     try:
@@ -4681,7 +4696,6 @@ def dereference(addr: int) -> "gdb.Value | None":
 
 def gef_convenience(value: str | bytes) -> str:
     """Defines a new convenience value."""
-    global gef
     var_name = f"$_gef{gef.session.convenience_vars_index:d}"
     gef.session.convenience_vars_index += 1
     if isinstance(value, str):
@@ -4697,10 +4711,10 @@ def gef_convenience(value: str | bytes) -> str:
 def parse_string_range(s: str) -> Iterator[int]:
     """Parses an address range (e.g. 0x400000-0x401000)"""
     addrs = s.split("-")
-    return map(lambda x: int(x, 16), addrs)
+    return (int(x, 16) for x in addrs)
 
 
-@lru_cache()
+@lru_cache
 def is_syscall(instruction: Instruction | int) -> bool:
     """Checks whether an instruction or address points to a system call."""
     if isinstance(instruction, int):
@@ -4734,7 +4748,6 @@ def get_gef_setting(name: str) -> Any:
 @deprecated("Use `gef.config[key] = value`")
 def set_gef_setting(name: str, value: Any) -> None:
     gef.config[name] = value
-    return
 
 
 @deprecated("Use `gef.session.pagesize`")
@@ -4880,7 +4893,6 @@ class PieVirtualBreakpoint:
             self.addr: int | str = hex(addr)
         else:
             self.addr = addr
-        return
 
     def instantiate(self, base: int) -> None:
         if self.bp_num:
@@ -4924,7 +4936,6 @@ class FormatStringBreakpoint(gdb.Breakpoint):
         super().__init__(spec, type=gdb.BP_BREAKPOINT, internal=False)
         self.num_args = num_args
         self.enabled = True
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -4932,7 +4943,7 @@ class FormatStringBreakpoint(gdb.Breakpoint):
         ptr, addr = gef.arch.get_ith_parameter(self.num_args)
         addr = lookup_address(addr)
 
-        if not addr.valid:
+        if not addr.valid or addr.section is None:
             return False
 
         if addr.section.is_writable():
@@ -4964,7 +4975,6 @@ class StubBreakpoint(gdb.Breakpoint):
         if self.retval is not None:
             m += f" (with return value set to {self.retval:#x})"
         info(m)
-        return
 
     def stop(self) -> bool:
         size = "long" if gef.arch.ptrsize == 8 else "int"
@@ -4977,11 +4987,10 @@ class ChangePermissionBreakpoint(gdb.Breakpoint):
     """When hit, this temporary breakpoint will restore the original code, and position
     $pc correctly."""
 
-    def __init__(self, loc: str, code: ByteString, pc: int) -> None:
+    def __init__(self, loc: str, code: bytes | bytearray | memoryview, pc: int) -> None:
         super().__init__(loc, gdb.BP_BREAKPOINT, internal=False)
         self.original_code = code
         self.original_pc = pc
-        return
 
     def stop(self) -> bool:
         info("Restoring original context")
@@ -4998,7 +5007,6 @@ class TraceMallocBreakpoint(gdb.Breakpoint):
         super().__init__(name, gdb.BP_BREAKPOINT, internal=True)
         self.silent = True
         self.name = name
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -5016,7 +5024,6 @@ class TraceMallocRetBreakpoint(gdb.FinishBreakpoint):
         self.size = size
         self.name = name
         self.silent = True
-        return
 
     def stop(self) -> bool:
         if self.return_value:
@@ -5094,9 +5101,9 @@ class TraceReallocBreakpoint(gdb.Breakpoint):
     def __init__(self) -> None:
         super().__init__("__libc_realloc", gdb.BP_BREAKPOINT, internal=True)
         self.silent = True
-        return
 
     def stop(self) -> bool:
+        reset_all_caches()
         _, ptr = gef.arch.get_ith_parameter(0)
         _, size = gef.arch.get_ith_parameter(1)
         assert ptr is not None and size is not None
@@ -5112,7 +5119,6 @@ class TraceReallocRetBreakpoint(gdb.FinishBreakpoint):
         self.ptr = ptr
         self.size = size
         self.silent = True
-        return
 
     def stop(self) -> bool:
         if self.return_value:
@@ -5151,7 +5157,6 @@ class TraceFreeBreakpoint(gdb.Breakpoint):
     def __init__(self) -> None:
         super().__init__("__libc_free", gdb.BP_BREAKPOINT, internal=True)
         self.silent = True
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -5218,7 +5223,6 @@ class TraceFreeRetBreakpoint(gdb.FinishBreakpoint):
         super().__init__(gdb.newest_frame(), internal=True)
         self.silent = True
         self.addr = addr
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -5235,7 +5239,6 @@ class UafWatchpoint(gdb.Breakpoint):
         self.address = addr
         self.silent = True
         self.enabled = True
-        return
 
     def stop(self) -> bool:
         """If this method is triggered, we likely have a UaF. Break the execution and report it."""
@@ -5272,7 +5275,6 @@ class EntryBreakBreakpoint(gdb.Breakpoint):
     def __init__(self, location: str) -> None:
         super().__init__(location, gdb.BP_BREAKPOINT, internal=True, temporary=True)
         self.silent = True
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -5288,7 +5290,6 @@ class NamedBreakpoint(gdb.Breakpoint):
         )
         self.name = name
         self.loc = location
-        return
 
     def stop(self) -> bool:
         reset_all_caches()
@@ -5305,7 +5306,6 @@ class JustSilentStopBreakpoint(gdb.Breakpoint):
     def __init__(self, loc: str) -> None:
         super().__init__(loc, gdb.BP_BREAKPOINT, temporary=True)
         self.silent = True
-        return
 
 
 #
@@ -5339,7 +5339,6 @@ def register_external_context_pane(
     gef.gdb.add_context_pane(
         pane_name, display_pane_function, pane_title_function, condition
     )
-    return
 
 
 def register_external_context_layout_mapping(
@@ -5351,26 +5350,25 @@ def register_external_context_layout_mapping(
     gef.gdb.add_context_layout_mapping(
         current_pane_name, display_pane_function, pane_title_function, condition
     )
-    return
 
 
 #
 # Commands
 #
 @deprecated("Use `register()`, and inherit from `GenericCommand` instead")
-def register_external_command(cls: Type["GenericCommand"]) -> Type["GenericCommand"]:
+def register_external_command(cls: type["GenericCommand"]) -> type["GenericCommand"]:
     """Registering function for new GEF (sub-)command to GDB."""
     return cls
 
 
 @deprecated("Use `register()`, and inherit from `GenericCommand` instead")
-def register_command(cls: Type["GenericCommand"]) -> Type["GenericCommand"]:
+def register_command(cls: type["GenericCommand"]) -> type["GenericCommand"]:
     """Decorator for registering new GEF (sub-)command to GDB."""
     return cls
 
 
 @deprecated("")
-def register_priority_command(cls: Type["GenericCommand"]) -> Type["GenericCommand"]:
+def register_priority_command(cls: type["GenericCommand"]) -> type["GenericCommand"]:
     """Decorator for registering new command with priority, meaning that it must
     loaded before the other generic commands."""
     return cls
@@ -5381,13 +5379,12 @@ ValidFunctionType = TypeVar("ValidFunctionType", bound="GenericFunction")
 
 
 def register(
-    cls: Type["ValidCommandType"] | Type["ValidFunctionType"],
-) -> Type["ValidCommandType"] | Type["ValidFunctionType"]:
-    global __registered_commands__, __registered_functions__
+    cls: type["ValidCommandType"] | type["ValidFunctionType"],
+) -> type["ValidCommandType"] | type["ValidFunctionType"]:
     if issubclass(cls, GenericCommand):
         assert hasattr(cls, "_cmdline_")
         assert hasattr(cls, "do_invoke")
-        if any(map(lambda x: x._cmdline_ == cls._cmdline_, __registered_commands__)):
+        if any(x._cmdline_ == cls._cmdline_ for x in __registered_commands__):
             raise AlreadyRegisteredException(cls._cmdline_)
         __registered_commands__.add(cls)
         return cls
@@ -5395,7 +5392,7 @@ def register(
     if issubclass(cls, GenericFunction):
         assert hasattr(cls, "_function_")
         assert hasattr(cls, "invoke")
-        if any(map(lambda x: x._function_ == cls._function_, __registered_functions__)):
+        if any(x._function_ == cls._function_ for x in __registered_functions__):
             raise AlreadyRegisteredException(cls._function_)
         __registered_functions__.add(cls)
         return cls
@@ -5417,7 +5414,7 @@ class GenericCommand(gdb.Command):
             "_cmdline_",
             "_syntax_",
         )
-        if not all(map(lambda x: hasattr(cls, x), attributes)):
+        if not all(hasattr(cls, x) for x in attributes):
             raise NotImplementedError
 
     def __init__(self, *args: Any, **kwargs: Any) -> None:
@@ -5444,7 +5441,6 @@ class GenericCommand(gdb.Command):
             prefix=prefix,
         )
         self.post_load()
-        return
 
     def invoke(self, args: str, from_tty: bool) -> None:
         try:
@@ -5462,13 +5458,11 @@ class GenericCommand(gdb.Command):
                 err(
                     f"Command '{self._cmdline_}' failed to execute properly, reason: {e}"
                 )
-        return
 
     def usage(self) -> None:
         err(f"Syntax\n{self._syntax_}")
-        return
 
-    def do_invoke(self, argv: list[str]) -> None:
+    def do_invoke(self, argv: list[str], /) -> None:
         raise NotImplementedError
 
     def pre_load(self) -> None:
@@ -5482,7 +5476,7 @@ class GenericCommand(gdb.Command):
         return f"{clsname}.{name}"
 
     def __iter__(self) -> Generator[str, None, None]:
-        for key in gef.config.keys():
+        for key in gef.config:
             if key.startswith(self._cmdline_):
                 yield key.replace(f"{self._cmdline_}.", "", 1)
 
@@ -5539,7 +5533,6 @@ class GenericCommand(gdb.Command):
 
     def __delitem__(self, name: str) -> None:
         del gef.config[self.__get_setting_name(name)]
-        return
 
     def __set_repeat_count(self, argv: list[str], from_tty: bool) -> None:
         if not from_tty:
@@ -5566,12 +5559,10 @@ class ArchCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         if not argv:
             self.usage()
-        return
 
 
 @register
@@ -5601,7 +5592,7 @@ class ArchSetCommand(GenericCommand):
     def complete(self, text: str, word: str) -> list[str]:
         return sorted(
             x
-            for x in __registered_architectures__.keys()
+            for x in __registered_architectures__
             if isinstance(x, str) and x.lower().startswith(text.lower().strip())
         )
 
@@ -5682,7 +5673,6 @@ class VersionCommand(GenericCommand):
 
         if "full" in argv:
             gef_print(f"Loaded commands: {', '.join(gef.gdb.loaded_command_names)}")
-        return
 
 
 @register
@@ -5709,7 +5699,6 @@ class PrintFormatCommand(GenericCommand):
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
         self["max_size_preview"] = (10, "max size preview of bytes")
-        return
 
     @property
     def format_matrix(self) -> dict[int, tuple[str, str, str]]:
@@ -5799,12 +5788,10 @@ class PieCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         if not argv:
             self.usage()
-        return
 
 
 @register
@@ -5827,7 +5814,7 @@ class PieBreakpointCommand(GenericCommand):
         # When the process is already on, set real breakpoints immediately
         if is_alive():
             vmmap = gef.memory.maps
-            base_address = [x.page_start for x in vmmap if x.path == get_filepath()][0]
+            base_address = next(x.page_start for x in vmmap if x.path == get_filepath())
             for bp_ins in gef.session.pie_breakpoints.values():
                 bp_ins.instantiate(base_address)
         return
@@ -5838,7 +5825,6 @@ class PieBreakpointCommand(GenericCommand):
             set_func, gef.session.pie_counter, addr
         )
         gef.session.pie_counter += 1
-        return
 
 
 @register
@@ -5874,7 +5860,6 @@ class PieInfoCommand(GenericCommand):
             for x in bps
         ]
         gef_print("\n".join(lines))
-        return
 
 
 @register
@@ -5893,7 +5878,6 @@ class PieDeleteCommand(GenericCommand):
         {},
     )
     def do_invoke(self, _: list[str], **kwargs: Any) -> None:
-        global gef
         args: argparse.Namespace = kwargs["arguments"]
         if args.breakpoints[0] == -1:
             # no arg, delete all
@@ -5907,18 +5891,15 @@ class PieDeleteCommand(GenericCommand):
                     if x in gef.session.pie_breakpoints
                 ]
             )
-        return
 
     @staticmethod
     def delete_bp(breakpoints: list[PieVirtualBreakpoint]) -> None:
-        global gef
         for bp in breakpoints:
             # delete current real breakpoints if exists
             if bp.bp_num:
                 gdb.execute(f"delete {bp.bp_num}")
             # delete virtual breakpoints
             del gef.session.pie_breakpoints[bp.vbp_num]
-        return
 
 
 @register
@@ -5929,7 +5910,6 @@ class PieRunCommand(GenericCommand):
     _syntax_ = _cmdline_
 
     def do_invoke(self, argv: list[str]) -> None:
-        global gef
         fpath = get_filepath()
         if not fpath:
             warn("No executable to debug, use `file` to load a binary")
@@ -5945,7 +5925,7 @@ class PieRunCommand(GenericCommand):
         # get base address
         _run_until_first_solib_event(argv)
         vmmap = gef.memory.maps
-        base_address = [x.page_start for x in vmmap if x.path == get_filepath()][0]
+        base_address = next(x.page_start for x in vmmap if x.path == get_filepath())
         info(f"base address {hex(base_address)}")
 
         # modify all breakpoints
@@ -5976,7 +5956,7 @@ class PieAttachCommand(GenericCommand):
         # after attach, we are stopped so that we can
         # get base address to modify our breakpoint
         vmmap = gef.memory.maps
-        base_address = [x.page_start for x in vmmap if x.path == get_filepath()][0]
+        base_address = next(x.page_start for x in vmmap if x.path == get_filepath())
 
         for bp_ins in gef.session.pie_breakpoints.values():
             bp_ins.instantiate(base_address)
@@ -6000,7 +5980,7 @@ class PieRemoteCommand(GenericCommand):
         # after remote attach, we are stopped so that we can
         # get base address to modify our breakpoint
         vmmap = gef.memory.maps
-        base_address = [x.page_start for x in vmmap if x.realpath == get_filepath()][0]
+        base_address = next(x.page_start for x in vmmap if x.realpath == get_filepath())
 
         for bp_ins in gef.session.pie_breakpoints.values():
             bp_ins.instantiate(base_address)
@@ -6048,7 +6028,6 @@ class SmartEvalCommand(GenericCommand):
                 gef_print(f"{binascii.unhexlify(s_i)[::-1]}")
             except Exception:
                 pass
-            return
 
         parsed_expr = []
         for xp in expr:
@@ -6067,7 +6046,6 @@ class SmartEvalCommand(GenericCommand):
                 gef_print(f"{res}")
         except SyntaxError:
             gef_print(" ".join(parsed_expr))
-        return
 
     def distance(self, args: list[str]) -> None:
         try:
@@ -6076,7 +6054,6 @@ class SmartEvalCommand(GenericCommand):
             gef_print(f"{abs(x - y)}")
         except ValueError:
             warn(f"Distance requires 2 numbers: {self._cmdline_} 0 0xffff")
-        return
 
 
 @register
@@ -6122,7 +6099,6 @@ class ProcessStatusCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_NONE)
-        return
 
     @only_if_gdb_running
     @only_if_gdb_target_local
@@ -6132,7 +6108,6 @@ class ProcessStatusCommand(GenericCommand):
         self.show_descendants()
         self.show_fds()
         self.show_connections()
-        return
 
     def get_state_of(self, pid: int) -> dict[str, str]:
         res = {}
@@ -6174,7 +6149,6 @@ class ProcessStatusCommand(GenericCommand):
             f"\tCommand line {RIGHT_ARROW} '{cmdline}'",
             sep="\n",
         )
-        return
 
     def show_ancestor(self) -> None:
         info("Parent Process Information")
@@ -6186,7 +6160,6 @@ class ProcessStatusCommand(GenericCommand):
             f"\tCommand line {RIGHT_ARROW} '{cmdline}'",
             sep="\n",
         )
-        return
 
     def show_descendants(self) -> None:
         info("Children Process Information")
@@ -6263,14 +6236,14 @@ class ProcessStatusCommand(GenericCommand):
             gef_print("\tNo open connections")
             return
 
-        entries = dict()
+        entries = {}
         with open(f"/proc/{pid:d}/net/tcp", "r") as tcp:
             entries["TCP"] = [x.split() for x in tcp.readlines()[1:]]
         with open(f"/proc/{pid:d}/net/udp", "r") as udp:
             entries["UDP"] = [x.split() for x in udp.readlines()[1:]]
 
-        for proto in entries:
-            for entry in entries[proto]:
+        for proto, proto_entries in entries.items():
+            for entry in proto_entries:
                 local, remote, state = entry[1:4]
                 inode = int(entry[9])
                 if inode in sockets:
@@ -6341,7 +6314,6 @@ class GefThemeCommand(GenericCommand):
             "blue",
             "Color of the program counter in the threads window",
         )
-        return
 
     def do_invoke(self, args: list[str]) -> None:
         self.dont_repeat()
@@ -6383,7 +6355,6 @@ class ExternalStructureManager:
             # if the symbol points to a class factory method and not a class
             if not hasattr(self.class_type, "_fields_") and callable(self.class_type):
                 self.class_type = self.class_type(gef)
-            return
 
         def __str__(self) -> str:
             return self.name
@@ -6400,9 +6371,8 @@ class ExternalStructureManager:
                 offset = Color.boldify(f"{getattr(self.class_type, _name).offset:04x}")
                 res.append(f"{offset}   {name:32s}   {type:16s}  /* size={size} */")
             gef_print("\n".join(res))
-            return
 
-        def __get_structure_class(self) -> Type[ctypes.Structure]:
+        def __get_structure_class(self) -> type[ctypes.Structure]:
             """Returns a tuple of (class, instance) if modname!classname exists"""
             fpath = self.module_path
             spec = importlib.util.spec_from_file_location(fpath.stem, fpath)
@@ -6439,7 +6409,7 @@ class ExternalStructureManager:
             unpack = u32 if ptrsize == 4 else u64
             for field in _structure._fields_:
                 assert len(field) == 2
-                _name, _type = field
+                _name, _type = field[0], field[1]
                 _value = getattr(_structure, _name)
                 _offset = getattr(self.class_type, _name).offset
 
@@ -6507,7 +6477,6 @@ class ExternalStructureManager:
                     manager, self.path, entry
                 )
                 self[structure.name] = structure
-            return
 
         def __load(self) -> ModuleType:
             """Load a custom module, and return it."""
@@ -6546,7 +6515,7 @@ class ExternalStructureManager:
 
     class Modules(dict):
         def __init__(self, manager: "ExternalStructureManager") -> None:
-            self.manager: "ExternalStructureManager" = manager
+            self.manager: ExternalStructureManager = manager
             self.root: pathlib.Path = manager.path
 
             for entry in self.root.iterdir():
@@ -6558,9 +6527,8 @@ class ExternalStructureManager:
                     continue
                 module = ExternalStructureManager.Module(manager, entry)
                 self[module.name] = module
-            return
 
-        def __contains__(self, structure_name: str) -> bool:
+        def __contains__(self, structure_name: object) -> bool:
             """Return True if the structure name is found in any of the modules"""
             for module in self.values():
                 if structure_name in module:
@@ -6569,12 +6537,10 @@ class ExternalStructureManager:
 
     def __init__(self) -> None:
         self.clear_caches()
-        return
 
     def clear_caches(self) -> None:
         self._path = None
         self._modules = None
-        return
 
     @property
     def modules(self) -> "ExternalStructureManager.Modules":
@@ -6601,7 +6567,7 @@ class ExternalStructureManager:
                 yield module, structure
         return
 
-    @lru_cache()
+    @lru_cache  # noqa: B019
     def find(
         self, structure_name: str
     ) -> (
@@ -6628,7 +6594,6 @@ class PCustomCommand(GenericCommand):
     _syntax_ = f"{_cmdline_} [list|edit <StructureName>|show <StructureName>]|<StructureName> 0xADDRESS]"
 
     def __init__(self) -> None:
-        global gef
         super().__init__(prefix=True)
         self["max_depth"] = (4, "Maximum level of recursion supported")
         self["structure_name"] = ("bold blue", "Color of the structure name")
@@ -6644,7 +6609,6 @@ class PCustomCommand(GenericCommand):
                 ]
             },
         )
-        return
 
     @parse_arguments({"type": "", "address": ""}, {})
     def do_invoke(self, *_: Any, **kwargs: dict[str, Any]) -> None:
@@ -6689,7 +6653,6 @@ class PCustomListCommand(PCustomCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, _: list[str]) -> None:
         """Dump the list of all the structures and their respective."""
@@ -6706,7 +6669,6 @@ class PCustomListCommand(PCustomCommand):
             )
             __filename = Color.colorify(str(module.path), filename_color)
             gef_print(f"{RIGHT_ARROW} {__filename} ({__modules})")
-        return
 
 
 @register
@@ -6719,7 +6681,6 @@ class PCustomShowCommand(PCustomCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         if len(argv) == 0:
@@ -6747,7 +6708,6 @@ class PCustomEditCommand(PCustomCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         if len(argv) == 0:
@@ -6780,7 +6740,6 @@ class {structname}(Structure):
 """
         with fpath.open("w") as f:
             f.write(template)
-        return
 
 
 @register
@@ -6822,9 +6781,9 @@ class ChangeFdCommand(GenericCommand):
             # fill in memory with sockaddr_in struct contents
             # we will do this in the stack, since connect() wants a pointer to a struct
             vmmap = gef.memory.maps
-            stack_addr = [
+            stack_addr = next(
                 entry.page_start for entry in vmmap if entry.path == "[stack]"
-            ][0]
+            )
             original_contents = gef.memory.read(stack_addr, 8)
 
             gef.memory.write(stack_addr, b"\x02\x00", 2)
@@ -6986,7 +6945,6 @@ class SearchPatternCommand(GenericCommand):
             0x400,
             "number of pages readed for each memory read chunk",
         )
-        return
 
     def print_section(self, section: Section) -> None:
         title = "In "
@@ -6996,13 +6954,11 @@ class SearchPatternCommand(GenericCommand):
         title += f"({section.page_start:#x}-{section.page_end:#x})"
         title += f", permission={section.permission}"
         ok(title)
-        return
 
     def print_loc(self, loc: tuple[int, int, str]) -> None:
         gef_print(
             f"""  {loc[0]:#x} - {loc[1]:#x} {RIGHT_ARROW}  "{Color.pinkify(loc[2])}" """
         )
-        return
 
     def search_pattern_by_address(
         self, pattern: str, start_address: int, end_address: int
@@ -7087,13 +7043,15 @@ class SearchPatternCommand(GenericCommand):
 
             for loc in self.search_pattern_by_address(pattern, start, end):
                 addr_loc_start = lookup_address(loc[0])
-                if addr_loc_start and addr_loc_start.section:
-                    if old_section != addr_loc_start.section:
-                        self.print_section(addr_loc_start.section)
-                        old_section = addr_loc_start.section
+                if (
+                    addr_loc_start
+                    and addr_loc_start.section
+                    and old_section != addr_loc_start.section
+                ):
+                    self.print_section(addr_loc_start.section)
+                    old_section = addr_loc_start.section
 
                 self.print_loc(loc)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -7140,7 +7098,7 @@ class SearchPatternCommand(GenericCommand):
                 start, end = parse_string_range(argv[2])
 
                 loc = lookup_address(start)
-                if loc.valid:
+                if loc.valid and loc.section is not None:
                     self.print_section(loc.section)
 
                 for loc in self.search_pattern_by_address(pattern, start, end):
@@ -7228,7 +7186,6 @@ class RemoteCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=False)
-        return
 
     @parse_arguments(
         {"host": "", "port": 0},
@@ -7278,7 +7235,6 @@ class SkipiCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     @parse_arguments({"address": "$pc"}, {"--n": 1})
@@ -7295,7 +7251,6 @@ class SkipiCommand(GenericCommand):
             f"skipping {num_instructions} instructions ({total_bytes} bytes) from {address:#x} to {target_addr:#x}"
         )
         gdb.execute(f"set $pc = {target_addr:#x}")
-        return
 
 
 @register
@@ -7316,14 +7271,12 @@ class StepoverCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, _: list[str]) -> None:
         target_addr = gef_next_instruction(parse_address("$pc")).address
         JustSilentStopBreakpoint("".join(["*", str(target_addr)]))
         gdb.execute("continue")
-        return
 
 
 @register
@@ -7351,7 +7304,6 @@ class NopCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     @parse_arguments(
@@ -7448,7 +7400,6 @@ class StubCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     @parse_arguments({"address": ""}, {("-r", "--retval"): 0})
@@ -7456,7 +7407,6 @@ class StubCommand(GenericCommand):
         args: argparse.Namespace = kwargs["arguments"]
         loc = args.address if args.address else f"*{gef.arch.pc:#x}"
         StubBreakpoint(loc, args.retval)
-        return
 
 
 @register
@@ -7468,12 +7418,10 @@ class GlibcHeapCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, _: list[str]) -> None:
         self.usage()
-        return
 
 
 @register
@@ -7486,12 +7434,10 @@ class GlibcHeapSetArenaCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     @parse_arguments({"addr": ""}, {"--reset": False})
     def do_invoke(self, _: list[str], **kwargs: Any) -> None:
-        global gef
 
         args: argparse.Namespace = kwargs["arguments"]
 
@@ -7530,7 +7476,6 @@ class GlibcHeapArenaCommand(GenericCommand):
     def do_invoke(self, _: list[str]) -> None:
         for arena in gef.heap.arenas:
             gef_print(str(arena))
-        return
 
 
 @register
@@ -7543,7 +7488,6 @@ class GlibcHeapChunkCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({"address": ""}, {"--allow-unaligned": False, "--number": 1})
     @only_if_gdb_running
@@ -7669,7 +7613,6 @@ class GlibcHeapChunksCommand(GenericCommand):
             16,
             "Hexdump N first byte(s) inside the chunk data (0 to disable)",
         )
-        return
 
     @parse_arguments(
         {"arena_address": ""},
@@ -7785,10 +7728,7 @@ class GlibcHeapChunksCommand(GenericCommand):
         if chunk.size < ctx.min_size:
             return False
 
-        if 0 < ctx.max_size < chunk.size:
-            return False
-
-        return True
+        return not 0 < ctx.max_size < chunk.size
 
 
 @register
@@ -7802,7 +7742,6 @@ class GlibcHeapBinsCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True, complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -7890,8 +7829,6 @@ class GlibcHeapTcachebinsCommand(GenericCommand):
             self.tcache_count_size = (
                 2 if gef.libc.version and gef.libc.version >= (2, 30) else 1
             )
-
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -8020,7 +7957,7 @@ class GlibcHeapTcachebinsCommand(GenericCommand):
 
     def check_thread_ids(self, tids: list[int]) -> list[int]:
         """Return the subset of tids that are currently valid."""
-        existing_tids = set(t.num for t in gdb.selected_inferior().threads())
+        existing_tids = {t.num for t in gdb.selected_inferior().threads()}
         return list(set(tids) & existing_tids)
 
     def tcachebin(
@@ -8069,11 +8006,8 @@ class GlibcHeapTcachebinsCommand(GenericCommand):
         tcache_data = gef.memory.read(tcache_chunk.data_address, self.TCACHE_MAX_BINS)
 
         # all TCACHE_MAX_BINS bytes must be less or equal to TCACHE_MAX_CHUNKS_IN_BIN
-        if all(map(lambda i: i <= self.TCACHE_MAX_CHUNKS_IN_BIN, tcache_data)):
-            return True
-
-        # this is not a tcache chunk as far as we can tell
-        return False
+        # otherwise this is not a tcache chunk as far as we can tell
+        return all(i <= self.TCACHE_MAX_CHUNKS_IN_BIN for i in tcache_data)
 
     def update_tcache_attributes(self, tcache_chunk: GlibcChunk):
         """Update the max bin size and count size if they are not already set using the
@@ -8134,7 +8068,6 @@ class GlibcHeapFastbinsYCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({"arena_address": ""}, {})
     @only_if_gdb_running
@@ -8213,7 +8146,6 @@ class GlibcHeapUnsortedBinsCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({"arena_address": ""}, {})
     @only_if_gdb_running
@@ -8246,7 +8178,6 @@ class GlibcHeapSmallBinsCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({"arena_address": ""}, {})
     @only_if_gdb_running
@@ -8282,7 +8213,6 @@ class GlibcHeapLargeBinsCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({"arena_address": ""}, {})
     @only_if_gdb_running
@@ -8396,7 +8326,7 @@ class DetailRegistersCommand(GenericCommand):
                 fmt = f"{endian}{'I' if memsize == 4 else 'Q'}"
                 last_addr = int(addrs[-1], 16)
                 val = gef_pystring(struct.pack(fmt, last_addr))
-                if all([_ in charset for _ in val]):
+                if all(_ in charset for _ in val):
                     line += f' ("{Color.colorify(val, string_color)}"?)'
             except ValueError:
                 pass
@@ -8405,7 +8335,6 @@ class DetailRegistersCommand(GenericCommand):
 
         if special_line:
             gef_print(special_line)
-        return
 
 
 @register
@@ -8424,7 +8353,6 @@ class ProcessListingCommand(GenericCommand):
             f"{gef.session.constants['ps']} auxww",
             "`ps` command to get process information",
         )
-        return
 
     @parse_arguments({"pattern": ""}, {"--attach": False, "--smart-scan": False})
     def do_invoke(self, _: list, **kwargs: Any) -> None:
@@ -8454,12 +8382,12 @@ class ProcessListingCommand(GenericCommand):
             if args and do_attach:
                 ok(f"Attaching to process='{process['command']}' pid={pid:d}")
                 gdb.execute(f"attach {pid:d}")
-                return None
+                return
 
             line = [process[i] for i in ("pid", "user", "cpu", "mem", "tty", "command")]
             gef_print("\t\t".join(line))
 
-        return None
+        return
 
     def get_processes(self) -> Generator[dict[str, str], None, None]:
         output = gef_execute_external(self["ps_command"].split(), True)
@@ -8491,7 +8419,6 @@ class ElfInfoCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @parse_arguments({}, {"--filename": ""})
     def do_invoke(self, _: list[str], **kwargs: Any) -> None:
@@ -8521,7 +8448,7 @@ class ElfInfoCommand(GenericCommand):
             ("Version", f"{elf.e_eiversion:#x}"),
             (
                 "OS ABI",
-                f"{elf.e_osabi.value:#x} - {elf.e_osabi.name if elf.e_osabi else ''}",
+                f"{elf.e_osabi.value:#x} - {elf.e_osabi.name}",
             ),
             ("ABI Version", f"{elf.e_abiversion:#x}"),
             ("Type", f"{elf.e_type.value:#x} - {elf.e_type.name}"),
@@ -8590,7 +8517,6 @@ class EntryPointBreakCommand(GenericCommand):
             "main _main __libc_start_main __uClibc_main start _start",
             "Possible symbols for entry points",
         )
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         fpath = get_filepath()
@@ -8650,7 +8576,7 @@ class EntryPointBreakCommand(GenericCommand):
         warn("PIC binary detected, retrieving text base address")
         _run_until_first_solib_event(argv)
         vmmap = gef.memory.maps
-        base_address = [x.page_start for x in vmmap if x.path == get_filepath()][0]
+        base_address = next(x.page_start for x in vmmap if x.path == get_filepath())
         return self.set_init_tbreak(base_address + addr)
 
 
@@ -8667,7 +8593,6 @@ class NamedBreakpointCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     @parse_arguments({"name": "", "address": "*$pc"}, {})
     def do_invoke(self, _: list[str], **kwargs: Any) -> None:
@@ -8779,12 +8704,10 @@ class ContextCommand(GenericCommand):
         }
 
         self.instruction_iterator = gef_disassemble
-        return
 
     def post_load(self) -> None:
         gef_on_continue_hook(self.update_registers)
         gef_on_continue_hook(self.empty_extra_messages)
-        return
 
     def show_legend(self) -> None:
         if gef.config["gef.disable_color"] is True:
@@ -8837,9 +8760,8 @@ class ContextCommand(GenericCommand):
                     pane_title_function,
                     condition,
                 ) = self.layout_mapping[section]
-                if condition:
-                    if not condition():
-                        continue
+                if condition and not condition():
+                    continue
                 if pane_title_function:
                     self.context_title(pane_title_function())
                 display_pane_function()
@@ -8969,8 +8891,6 @@ class ContextCommand(GenericCommand):
         except gdb.MemoryError:
             err("Cannot read memory from $SP (corrupted stack pointer?)")
 
-        return
-
     def addr_has_breakpoint(self, address: int, bp_locations: list[str]) -> bool:
         return any(hex(address) in b for b in bp_locations)
 
@@ -8989,7 +8909,7 @@ class ContextCommand(GenericCommand):
                 for b in breakpoints
                 for location in b.locations
                 if location is not None
-            ]  # type: ignore
+            ]
         else:
             # location relies on the user setting the breakpoints with "b *{hex(address)}"
             bp_locations = [
@@ -9060,7 +8980,6 @@ class ContextCommand(GenericCommand):
 
         except gdb.MemoryError:
             err("Cannot disassemble from $PC")
-        return
 
     def context_args(self) -> None:
         insn = gef_current_instruction(gef.arch.pc)
@@ -9170,8 +9089,8 @@ class ContextCommand(GenericCommand):
                         "$rdx": ["$edx", "$dx"],
                         "$rcx": ["$ecx", "$cx"],
                     }
-                    for exreg in extended_registers:
-                        if op in extended_registers[exreg]:
+                    for exreg, aliases in extended_registers.items():
+                        if op in aliases:
                             parameter_set.add(exreg)
 
         if is_x86_32():
@@ -9349,7 +9268,7 @@ class ContextCommand(GenericCommand):
             if name:
                 frame_args = (
                     gdb.FrameDecorator.FrameDecorator(current_frame).frame_args() or []
-                )  # type: ignore
+                )
                 symstr = ", ".join(
                     [
                         f"{Color.yellowify(x.sym)}={x.sym.value(current_frame)!s}"
@@ -9495,11 +9414,9 @@ class ContextCommand(GenericCommand):
                 cls.old_registers[reg] = gef.arch.register(reg)
             except Exception:
                 cls.old_registers[reg] = 0
-        return
 
     def empty_extra_messages(self, _) -> None:
         gef.ui.context_messages.clear()
-        return
 
 
 @register
@@ -9511,12 +9428,10 @@ class MemoryCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
         self.usage()
-        return
 
 
 @register
@@ -9529,7 +9444,6 @@ class MemoryWatchCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -9568,7 +9482,6 @@ class MemoryUnwatchCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -9596,7 +9509,6 @@ class MemoryWatchResetCommand(GenericCommand):
     def do_invoke(self, _: list[str]) -> None:
         gef.ui.watches.clear()
         ok("Memory watches cleared")
-        return
 
 
 @register
@@ -9636,7 +9548,6 @@ class HexdumpCommand(GenericCommand):
         )
         self.format: str | None = None
         self.__last_target = "$sp"
-        return
 
     @only_if_gdb_running
     @parse_arguments(
@@ -9728,7 +9639,6 @@ class HexdumpQwordCommand(HexdumpCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "qword"
-        return
 
 
 @register
@@ -9742,7 +9652,6 @@ class HexdumpDwordCommand(HexdumpCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "dword"
-        return
 
 
 @register
@@ -9756,7 +9665,6 @@ class HexdumpWordCommand(HexdumpCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "word"
-        return
 
 
 @register
@@ -9770,7 +9678,6 @@ class HexdumpByteCommand(HexdumpCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "byte"
-        return
 
 
 @register
@@ -9792,7 +9699,6 @@ class PatchCommand(GenericCommand):
     def __init__(self) -> None:
         super().__init__(prefix=True, complete=gdb.COMPLETE_LOCATION)
         self.format: str | None = None
-        return
 
     @only_if_gdb_running
     @parse_arguments(
@@ -9818,22 +9724,21 @@ class PatchCommand(GenericCommand):
         size, fcode = self.SUPPORTED_SIZES[self.format]
         values = args.values
 
-        if size == 1:
-            if values[0].startswith("$_gef"):
-                var_name = values[0]
-                try:
-                    values = (
-                        str(gdb.parse_and_eval(var_name))
-                        .lstrip("{")
-                        .rstrip("}")
-                        .replace(",", "")
-                        .split(" ")
-                    )
-                except Exception:
-                    gef_print(
-                        f"Bad variable specified, check value with command: p {var_name}"
-                    )
-                    return
+        if size == 1 and values[0].startswith("$_gef"):
+            var_name = values[0]
+            try:
+                values = (
+                    str(gdb.parse_and_eval(var_name))
+                    .lstrip("{")
+                    .rstrip("}")
+                    .replace(",", "")
+                    .split(" ")
+                )
+            except Exception:
+                gef_print(
+                    f"Bad variable specified, check value with command: p {var_name}"
+                )
+                return
 
         d = str(gef.arch.endianness)
         for value in values:
@@ -9855,7 +9760,6 @@ class PatchQwordCommand(PatchCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "qword"
-        return
 
 
 @register
@@ -9869,7 +9773,6 @@ class PatchDwordCommand(PatchCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "dword"
-        return
 
 
 @register
@@ -9883,7 +9786,6 @@ class PatchWordCommand(PatchCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "word"
-        return
 
 
 @register
@@ -9897,7 +9799,6 @@ class PatchByteCommand(PatchCommand):
     def __init__(self) -> None:
         super().__init__()
         self.format = "byte"
-        return
 
 
 @register
@@ -9923,13 +9824,13 @@ class PatchStringCommand(GenericCommand):
 
         try:
             msg_as_bytes = codecs.escape_decode(msg, "strict")[0]
-            gef.memory.write(addr, msg_as_bytes, len(msg_as_bytes))  # type: ignore
+            gef.memory.write(addr, msg_as_bytes, len(msg_as_bytes))
         except (binascii.Error, gdb.error, ValueError):
             err(f"Could not decode '\\xXX' encoded string \"{msg}\"")
         return
 
 
-@lru_cache()
+@lru_cache
 def dereference_from(address: int) -> list[str]:
     if not is_alive():
         return [
@@ -9979,20 +9880,21 @@ def dereference_from(address: int) -> list[str]:
                 msg.append(Color.colorify(insn_str, code_color))
                 break
 
-            elif addr.section.permission & Permission.READ:
-                if is_ascii_string(addr.value):
-                    s = gef.memory.read_cstring(addr.value)
-                    if len(s) < gef.arch.ptrsize:
-                        txt = f'{format_address(deref)} ("{Color.colorify(s, string_color)}"?)'
-                    elif len(s) > GEF_MAX_STRING_LENGTH:
-                        txt = Color.colorify(
-                            f'"{s[:GEF_MAX_STRING_LENGTH]}[...]"', string_color
-                        )
-                    else:
-                        txt = Color.colorify(f'"{s}"', string_color)
+            elif addr.section.permission & Permission.READ and is_ascii_string(
+                addr.value
+            ):
+                s = gef.memory.read_cstring(addr.value)
+                if len(s) < gef.arch.ptrsize:
+                    txt = f'{format_address(deref)} ("{Color.colorify(s, string_color)}"?)'
+                elif len(s) > GEF_MAX_STRING_LENGTH:
+                    txt = Color.colorify(
+                        f'"{s[:GEF_MAX_STRING_LENGTH]}[...]"', string_color
+                    )
+                else:
+                    txt = Color.colorify(f'"{s}"', string_color)
 
-                    msg.append(txt)
-                    break
+                msg.append(txt)
+                break
 
         # if not able to parse cleanly, simply display and break
         msg.append(format_address(deref))
@@ -10016,7 +9918,6 @@ class DereferenceCommand(GenericCommand):
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
         self["max_recursion"] = (7, "Maximum level of pointer recursion")
-        return
 
     @staticmethod
     def pprint_dereferenced(addr: int, idx: int, base_offset: int = 0) -> str:
@@ -10153,8 +10054,7 @@ class ResetCacheCommand(GenericCommand):
     _syntax_ = _cmdline_
 
     def do_invoke(self, _: list[str]) -> None:
-        reset_all_caches()
-        return
+        reset_all_caches(rescan=True)
 
 
 @register
@@ -10291,14 +10191,12 @@ class VMMapCommand(GenericCommand):
         line = " ".join(line_parts)
 
         gef_print(line)
-        return
 
     def show_legend(self) -> None:
         code_title = Color.colorify("Code", gef.config["theme.address_code"])
         stack_title = Color.colorify("Stack", gef.config["theme.address_stack"])
         heap_title = Color.colorify("Heap", gef.config["theme.address_heap"])
         gef_print(f"[ Legend:  {code_title} | {stack_title} | {heap_title} ]")
-        return
 
     def is_integer(self, n: str) -> bool:
         try:
@@ -10349,7 +10247,6 @@ class XFilesCommand(GenericCommand):
                 xfile.filename,
             ]
             gef_print(" ".join(line_parts))
-        return
 
 
 @register
@@ -10362,7 +10259,6 @@ class XAddressInfoCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_LOCATION)
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -10428,11 +10324,9 @@ class XorMemoryCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
-    def do_invoke(self, _: list[str]) -> None:
+    def do_invoke(self, _: list[str], /) -> None:
         self.usage()
-        return
 
 
 @register
@@ -10506,7 +10400,6 @@ class TraceRunCommand(GenericCommand):
             "./gef-trace-",
             "Specify the tracing output file prefix",
         )
-        return
 
     @only_if_gdb_running
     def do_invoke(self, argv: list[str]) -> None:
@@ -10546,7 +10439,6 @@ class TraceRunCommand(GenericCommand):
         info(
             "Hint: import logfile with `ida_color_gdb_trace.py` script in IDA to visualize path"
         )
-        return
 
     def start_tracing(self, loc_start: int, loc_end: int, depth: int) -> None:
         loc_cur = loc_start
@@ -10585,8 +10477,6 @@ class TraceRunCommand(GenericCommand):
                 )
                 break
 
-        return
-
 
 @register
 class PatternCommand(GenericCommand):
@@ -10600,11 +10490,9 @@ class PatternCommand(GenericCommand):
     def __init__(self) -> None:
         super().__init__(prefix=True)
         self["length"] = (1024, "Default length of a cyclic buffer to generate")
-        return
 
     def do_invoke(self, _: list[str]) -> None:
         self.usage()
-        return
 
 
 @register
@@ -10630,10 +10518,9 @@ class PatternCreateCommand(GenericCommand):
         length = args.length or gef.config["pattern.length"]
         n = args.n or gef.arch.ptrsize
         info(f"Generating a pattern of {length:d} bytes (n={n:d})")
-        pattern_str = gef_pystring(generate_cyclic_pattern(length, n))
+        pattern_str = gef_pystring(bytes(generate_cyclic_pattern(length, n)))
         gef_print(pattern_str)
         ok(f"Saved as '{gef_convenience(pattern_str)}'")
-        return
 
 
 @register
@@ -10721,7 +10608,6 @@ class ChecksecCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(complete=gdb.COMPLETE_FILENAME)
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         argc = len(argv)
@@ -10767,7 +10653,6 @@ class ChecksecCommand(GenericCommand):
             gef_print(f"{'RelRO':<30s}: {Color.yellowify('Partial')}")
         else:
             gef_print(f"{'RelRO':<30s}: {Color.redify(Color.boldify(CROSS))}")
-        return
 
 
 @register
@@ -10788,7 +10673,6 @@ class GotCommand(GenericCommand):
             "yellow",
             "Line color of the got command output for unresolved function",
         )
-        return
 
     def build_line(
         self, name: str, _path: str, color: str, address_val: int, got_address: int
@@ -10852,9 +10736,8 @@ class GotCommand(GenericCommand):
             address, _, _, _, name = line.split()[:5]
 
             # if we have a filter let's skip the entries that are not requested.
-            if func_names_filter:
-                if not any(map(lambda x: x in name, func_names_filter)):
-                    continue
+            if func_names_filter and not any(x in name for x in func_names_filter):
+                continue
 
             address_val = int(address, 16)
 
@@ -10875,7 +10758,6 @@ class GotCommand(GenericCommand):
                 name, elf_virtual_path, color, address_val, got_address
             )
             gef_print(line)
-        return
 
 
 @register
@@ -10997,8 +10879,7 @@ class FormatStringSearchCommand(GenericCommand):
         nb_installed_breaks = 0
 
         with RedirectOutputContext(to_file="/dev/null"):
-            for function_name in dangerous_functions:
-                argument_number = dangerous_functions[function_name]
+            for function_name, argument_number in dangerous_functions.items():
                 FormatStringBreakpoint(function_name, argument_number)
                 nb_installed_breaks += 1
 
@@ -11006,7 +10887,6 @@ class FormatStringSearchCommand(GenericCommand):
             f"Enabled {nb_installed_breaks} FormatString "
             f"breakpoint{'s' if nb_installed_breaks > 1 else ''}"
         )
-        return
 
 
 @register
@@ -11049,7 +10929,6 @@ class HeapAnalysisCommand(GenericCommand):
         self.bp_calloc = None
         self.bp_free = None
         self.bp_realloc = None
-        return
 
     @only_if_gdb_running
     @experimental_feature
@@ -11085,10 +10964,8 @@ class HeapAnalysisCommand(GenericCommand):
 
         # when inferior quits, we need to clean everything for a next execution
         gef_on_exit_hook(self.clean)
-        return
 
     def dump_tracked_allocations(self) -> None:
-        global gef
 
         if gef.session.heap_allocated_chunks:
             ok("Tracked as in-use chunks:")
@@ -11103,10 +10980,8 @@ class HeapAnalysisCommand(GenericCommand):
                 gef_print(f"{TICK}  free({sz:d}) = {addr:#x}")
         else:
             ok("No free() chunk tracked")
-        return
 
     def clean(self, _: "gdb.ExitedEvent") -> None:
-        global gef
 
         ok(f"{Color.colorify('Heap-Analysis', 'yellow bold')} - Cleaning up")
         for bp in [self.bp_malloc, self.bp_calloc, self.bp_free, self.bp_realloc]:
@@ -11133,14 +11008,13 @@ class HeapAnalysisCommand(GenericCommand):
         gdb.execute("set can-use-hw-watchpoints 1")
 
         gef_on_exit_unhook(self.clean)
-        return
 
 
 #
 # GDB Function declaration
 #
 @deprecated("")
-def register_function(cls: Type["GenericFunction"]) -> Type["GenericFunction"]:
+def register_function(cls: type["GenericFunction"]) -> type["GenericFunction"]:
     """Decorator for registering a new convenience function to GDB."""
     return cls
 
@@ -11274,14 +11148,13 @@ class GefFunctionsCommand(GenericCommand):
         self.docs = []
         self.should_refresh = True
         self.function_count = 0
-        return
 
     def __add__(self, function: GenericFunction):
         """Add function to documentation."""
         doc = getattr(function, "__doc__", "").lstrip()
         if not hasattr(function, "_syntax_"):
             raise ValueError("Function is invalid")
-        syntax = getattr(function, "_syntax_").lstrip()
+        syntax = function._syntax_.lstrip()
         msg = f"{Color.colorify(syntax, 'bold cyan')}\n {doc}"
         example = getattr(function, "_example_", "").strip()
         if example:
@@ -11309,7 +11182,6 @@ class GefFunctionsCommand(GenericCommand):
         separator = HORIZONTAL_LINE * cols
         self.__doc__ = f"\n{separator}\n".join(sorted(self.docs))
         self.should_refresh = False
-        return
 
     def do_invoke(self, argv) -> None:
         self.dont_repeat()
@@ -11319,7 +11191,6 @@ class GefFunctionsCommand(GenericCommand):
             "commands to dynamically calculate values\n"
         )
         gef_print(str(self))
-        return
 
 
 #
@@ -11396,16 +11267,15 @@ class GefCommand(gdb.Command):
         self.commands: dict[str, GenericCommand] = {}
         self.functions: dict[str, GenericFunction] = {}
         self.missing: dict[str, Exception] = {}
-        return
 
     @property
     @deprecated()
-    def loaded_commands(self) -> list[tuple[str, Type[GenericCommand], Any]]:
+    def loaded_commands(self) -> list[tuple[str, type[GenericCommand], Any]]:
         raise ObsoleteException("Obsolete loaded_commands")
 
     @property
     @deprecated()
-    def loaded_functions(self) -> list[Type[GenericFunction]]:
+    def loaded_functions(self) -> list[type[GenericFunction]]:
         raise ObsoleteException("Obsolete loaded_functions")
 
     @property
@@ -11427,7 +11297,6 @@ class GefCommand(gdb.Command):
         # At this point, commands (incl. extras) are loaded with default settings.
         # Load custom settings from config file if any
         GefRestoreCommand()
-        return
 
     def load_extra_plugins(self, extra_plugins_dir: pathlib.Path | None = None) -> int:
         """Load the plugins from the gef-extras setting. Returns the number of new plugins added."""
@@ -11439,7 +11308,7 @@ class GefCommand(gdb.Command):
             except AlreadyRegisteredException:
                 pass
             except Exception as e:
-                warn(f"Exception while loading {fpath}: {str(e)}")
+                warn(f"Exception while loading {fpath}: {e!s}")
                 return False
             return True
 
@@ -11486,7 +11355,6 @@ class GefCommand(gdb.Command):
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
         gdb.execute("gef help")
-        return
 
     def add_context_layout_mapping(
         self,
@@ -11533,13 +11401,11 @@ class GefCommand(gdb.Command):
     def load(self) -> None:
         """Load all the commands and functions defined by GEF into GDB."""
         current_commands = set(self.commands.keys())
-        new_commands = (
-            set(x._cmdline_ for x in __registered_commands__) - current_commands
-        )
+        new_commands = {x._cmdline_ for x in __registered_commands__} - current_commands
         current_functions = set(self.functions.keys())
-        new_functions = (
-            set(x._function_ for x in __registered_functions__) - current_functions
-        )
+        new_functions = {
+            x._function_ for x in __registered_functions__
+        } - current_functions
         self.missing.clear()
         self.__load_time_ms = time.time() * 1000
 
@@ -11561,7 +11427,7 @@ class GefCommand(gdb.Command):
 
                         # create the aliases if any
                         if hasattr(command_instance, "_aliases_"):
-                            aliases = getattr(command_instance, "_aliases_")
+                            aliases = command_instance._aliases_
                             for alias in aliases:
                                 GefAlias(alias, name)
 
@@ -11572,7 +11438,6 @@ class GefCommand(gdb.Command):
                 self.missing[name] = reason
 
         self.__load_time_ms = (time.time() * 1000) - self.__load_time_ms
-        return
 
     def show_banner(self) -> None:
         gef_print(
@@ -11596,7 +11461,6 @@ class GefCommand(gdb.Command):
                 f"command{'s' if nb_missing > 1 else ''} could not be loaded, "
                 f"run `{Color.colorify('gef missing', 'underline pink')}` to know why."
             )
-        return
 
 
 class GefHelpCommand(gdb.Command):
@@ -11610,13 +11474,11 @@ class GefHelpCommand(gdb.Command):
         self.docs = []
         self.should_refresh = True
         self.command_size = 0
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
         gef_print(titlify("GEF - GDB Enhanced Features"))
         gef_print(str(self))
-        return
 
     def __rebuild(self) -> None:
         """Rebuild the documentation."""
@@ -11629,7 +11491,6 @@ class GefHelpCommand(gdb.Command):
         separator = HORIZONTAL_LINE * cols
         self.__doc__ = f"\n{separator}\n".join(sorted(self.docs))
         self.should_refresh = False
-        return
 
     def __add__(self, command: tuple[str, GenericCommand]):
         """Add command to GEF documentation."""
@@ -11671,7 +11532,6 @@ class GefConfigCommand(gdb.Command):
 
     def __init__(self) -> None:
         super().__init__(self._cmdline_, gdb.COMMAND_NONE, prefix=False)
-        return
 
     def invoke(self, args: str, from_tty: bool) -> None:
         self.dont_repeat()
@@ -11689,7 +11549,7 @@ class GefConfigCommand(gdb.Command):
 
         if argc == 1:
             prefix = argv[0]
-            names = [x for x in gef.config.keys() if x.startswith(prefix)]
+            names = [x for x in gef.config if x.startswith(prefix)]
             if names:
                 if len(names) == 1:
                     gef_print(titlify(f"GEF configuration setting: {names[0]}"))
@@ -11739,10 +11599,8 @@ class GefConfigCommand(gdb.Command):
     def print_settings(self) -> None:
         for x in sorted(gef.config):
             self.print_setting(x)
-        return
 
     def set_setting(self, argv: list[str]) -> bool:
-        global gef
         key, new_value = argv
 
         if "." not in key:
@@ -11801,7 +11659,6 @@ class GefSaveCommand(gdb.Command):
 
     def __init__(self) -> None:
         super().__init__(self._cmdline_, gdb.COMMAND_SUPPORT, gdb.COMPLETE_NONE, False)
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
@@ -11828,7 +11685,6 @@ class GefSaveCommand(gdb.Command):
             cfg.write(fd)
 
         ok(f"Configuration saved to '{GEF_RC}'")
-        return
 
 
 class GefRestoreCommand(gdb.Command):
@@ -11841,14 +11697,12 @@ class GefRestoreCommand(gdb.Command):
     def __init__(self) -> None:
         super().__init__(self._cmdline_, gdb.COMMAND_SUPPORT, gdb.COMPLETE_NONE, False)
         self.reload(True)
-        return
 
     def invoke(self, args: str, from_tty: bool) -> None:
         self.dont_repeat()
         if GEF_RC.is_file():
             quiet = args.lower() == "quiet"
             self.reload(quiet)
-        return
 
     def reload(self, quiet: bool):
         cfg = configparser.ConfigParser()
@@ -11873,16 +11727,13 @@ class GefRestoreCommand(gdb.Command):
                     continue
                 new_value = cfg.get(section, optname)
                 if setting.type is bool:
-                    new_value = (
-                        True if new_value.upper() in ("TRUE", "T", "1") else False
-                    )
+                    new_value = new_value.upper() in ("TRUE", "T", "1")
                 setting.value = setting.type(new_value)
 
         if not quiet:
             ok(
                 f"Configuration from '{Color.colorify(str(GEF_RC), 'bold blue')}' restored"
             )
-        return
 
 
 class GefMissingCommand(gdb.Command):
@@ -11896,7 +11747,6 @@ class GefMissingCommand(gdb.Command):
 
     def __init__(self) -> None:
         super().__init__(self._cmdline_, gdb.COMMAND_SUPPORT, gdb.COMPLETE_NONE, False)
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
@@ -11906,7 +11756,7 @@ class GefMissingCommand(gdb.Command):
             return
 
         for cmd, exc in missing_commands.items():
-            warn(f"Missing `{cmd}`: reason: {str(exc)})")
+            warn(f"Missing `{cmd}`: reason: {exc!s})")
         return
 
 
@@ -11920,7 +11770,6 @@ class GefSetCommand(gdb.Command):
         super().__init__(
             self._cmdline_, gdb.COMMAND_SUPPORT, gdb.COMPLETE_SYMBOL, False
         )
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
@@ -11937,7 +11786,6 @@ class GefSetCommand(gdb.Command):
                 cmd.append(p)
 
         gdb.execute(" ".join(cmd))
-        return
 
 
 class GefRunCommand(gdb.Command):
@@ -11951,7 +11799,6 @@ class GefRunCommand(gdb.Command):
         super().__init__(
             self._cmdline_, gdb.COMMAND_SUPPORT, gdb.COMPLETE_FILENAME, False
         )
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
@@ -12006,10 +11853,8 @@ class GefAlias(gdb.Command):
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         gdb.execute(f"{self.command} {args}", from_tty=from_tty)
-        return
 
     def lookup_command(self, cmd: str) -> tuple[str, GenericCommand] | None:
-        global gef
         for _name, _instance in gef.gdb.commands.items():
             if cmd == _name:
                 return _name, _instance
@@ -12026,11 +11871,9 @@ class AliasesCommand(GenericCommand):
 
     def __init__(self) -> None:
         super().__init__(prefix=True)
-        return
 
-    def do_invoke(self, _: list[str]) -> None:
+    def do_invoke(self, _: list[str], /) -> None:
         self.usage()
-        return
 
 
 @register
@@ -12043,7 +11886,6 @@ class AliasesAddCommand(AliasesCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
         if len(argv) < 2:
@@ -12062,10 +11904,8 @@ class AliasesRmCommand(AliasesCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, argv: list[str]) -> None:
-        global gef
         if len(argv) != 1:
             self.usage()
             return
@@ -12090,13 +11930,11 @@ class AliasesListCommand(AliasesCommand):
 
     def __init__(self) -> None:
         super().__init__()
-        return
 
     def do_invoke(self, _: list[str]) -> None:
         ok("Aliases defined:")
         for a in gef.session.aliases:
             gef_print(f"{a.alias:30s} {RIGHT_ARROW} {a.command}")
-        return
 
 
 class GefTmuxSetup(gdb.Command):
@@ -12105,7 +11943,6 @@ class GefTmuxSetup(gdb.Command):
     def __init__(self) -> None:
         super().__init__("tmux-setup", gdb.COMMAND_NONE, gdb.COMPLETE_NONE)
         GefAlias("screen-setup", "tmux-setup")
-        return
 
     def invoke(self, args: Any, from_tty: bool) -> None:
         self.dont_repeat()
@@ -12143,7 +11980,9 @@ class GefTmuxSetup(gdb.Command):
             .strip()
             .split("-")
         )
-        atexit.register(lambda: subprocess.run([tmux, "kill-pane", "-t", pane]))
+        atexit.register(
+            lambda: subprocess.run([tmux, "kill-pane", "-t", pane], check=False)
+        )
         # clear the screen and let it wait for input forever
         gdb.execute(f"!'{tmux}' send-keys -t {pane} 'clear ; cat' C-m")
         gdb.execute(f"!'{tmux}' select-pane -L")
@@ -12151,7 +11990,6 @@ class GefTmuxSetup(gdb.Command):
         ok(f"Setting `context.redirect` to '{pty}'...")
         gdb.execute(f"gef config context.redirect {pty}")
         ok("Done!")
-        return
 
     def screen_setup(self) -> None:
         """Hackish equivalent of the tmux_setup() function for screen."""
@@ -12179,7 +12017,6 @@ class GefTmuxSetup(gdb.Command):
         ok("Done!")
         os.unlink(script_path)
         os.unlink(tty_path)
-        return
 
 
 class GefInstallExtraScriptCommand(gdb.Command):
@@ -12194,7 +12031,6 @@ class GefInstallExtraScriptCommand(gdb.Command):
         self.branch = gef.config.get(
             "gef.extras_default_branch", GEF_EXTRAS_DEFAULT_BRANCH
         )
-        return
 
     def invoke(self, argv: str, from_tty: bool) -> None:
         self.dont_repeat()
@@ -12209,7 +12045,8 @@ class GefInstallExtraScriptCommand(gdb.Command):
                 [
                     "xdg-open",
                     f"https://github.com/hugsy/gef-extras/{self.branch}/",
-                ]
+                ],
+                check=False,
             )
             return
 
@@ -12280,7 +12117,6 @@ class GefManager(metaclass=abc.ABCMeta):
             except Exception:
                 # we're resetting the cache here, we don't care if (or which) exception triggers
                 continue
-        return
 
 
 class GefMemoryManager(GefManager):
@@ -12288,15 +12124,19 @@ class GefMemoryManager(GefManager):
 
     def __init__(self) -> None:
         self.reset_caches()
-        return
 
     def reset_caches(self) -> None:
         super().reset_caches()
         self.__maps: list[Section] | None = None
-        return
+        self.__sorted_maps: list[Section] = []
+        self.__sorted_starts: list[int] | None = None
+        self.__overlapping_maps = False
 
     def write(
-        self, address: int, buffer: ByteString, length: int | None = None
+        self,
+        address: int,
+        buffer: bytes | bytearray | memoryview,
+        length: int | None = None,
     ) -> None:
         """Write `buffer` at address `address`."""
         length = length or len(buffer)
@@ -12375,6 +12215,28 @@ class GefMemoryManager(GefManager):
             self.__maps = maps
         return self.__maps
 
+    def lookup(self, address: int) -> "Section | None":
+        """Return the mapped `Section` holding `address`, or None if unmapped."""
+        starts = self.__sorted_starts
+        if starts is None:
+            self.__sorted_maps = sorted(self.maps, key=lambda x: x.page_start)
+            starts = self.__sorted_starts = [x.page_start for x in self.__sorted_maps]
+            self.__overlapping_maps = any(
+                prev.page_end > cur.page_start
+                for prev, cur in zip(self.__sorted_maps, self.__sorted_maps[1:])
+            )
+
+        if self.__overlapping_maps:
+            return next(
+                (x for x in self.maps if x.page_start <= address < x.page_end), None
+            )
+
+        idx = bisect.bisect_right(starts, address) - 1
+        if idx < 0:
+            return None
+        section = self.__sorted_maps[idx]
+        return section if address < section.page_end else None
+
     def __parse_maps(self) -> list[Section] | None:
         """Return the mapped memory sections. If the current arch has its maps
         method defined, then defer to that to generated maps, otherwise, try to
@@ -12392,17 +12254,17 @@ class GefMemoryManager(GefManager):
         try:
             return list(self.parse_gdb_info_proc_maps())
         except Exception as e:
-            dbg(f"parse_gdb_info_proc_maps() failed, reason: {str(e)}")
+            dbg(f"parse_gdb_info_proc_maps() failed, reason: {e!s}")
 
         try:
             return list(self.parse_procfs_maps())
         except Exception as e:
-            dbg(f"parse_procfs_maps() failed, reason: {str(e)}")
+            dbg(f"parse_procfs_maps() failed, reason: {e!s}")
 
         try:
             return list(self.parse_monitor_info_mem())
         except Exception as e:
-            dbg(f"parse_monitor_info_mem() failed, reason: {str(e)}")
+            dbg(f"parse_monitor_info_mem() failed, reason: {e!s}")
 
         try:
             # as a very last resort, use a mock rwx memory layout only if a session is running
@@ -12502,7 +12364,7 @@ class GefMemoryManager(GefManager):
         # In the latter case the 'Perms' header is missing, so mock the Permission to `rwx` so
         # `dereference` will still work.
 
-        mock_permission = all(map(lambda x: x.strip() != "Perms", lines[0].split()))
+        mock_permission = all(x.strip() != "Perms" for x in lines[0].split())
         for line in lines[1:]:
             if not line:
                 break
@@ -12608,6 +12470,8 @@ class GefMemoryManager(GefManager):
             if section.overlaps(s):
                 raise RuntimeError(f"{section} overlaps {s}")
         self.__maps.append(section)
+        self.__sorted_maps = []
+        self.__sorted_starts = None
         return self
 
     def __iadd__(self, section: Section):
@@ -12619,13 +12483,11 @@ class GefHeapManager(GefManager):
 
     def __init__(self) -> None:
         self.reset_caches()
-        return
 
     def reset_caches(self) -> None:
         self.__libc_main_arena: GlibcArena | None = None
         self.__libc_selected_arena: GlibcArena | None = None
         self.__heap_base = None
-        return
 
     @property
     def main_arena(self) -> GlibcArena | None:
@@ -12644,10 +12506,9 @@ class GefHeapManager(GefManager):
     @main_arena.setter
     def main_arena(self, value: GlibcArena) -> None:
         self.__libc_main_arena = value
-        return
 
     @staticmethod
-    @lru_cache()
+    @lru_cache
     def find_main_arena_addr() -> int:
         assert gef.libc.version
         """A helper function to find the glibc `main_arena` address, either from
@@ -12741,7 +12602,6 @@ class GefHeapManager(GefManager):
     @selected_arena.setter
     def selected_arena(self, value: GlibcArena) -> None:
         self.__libc_selected_arena = value
-        return
 
     @property
     def arenas(self) -> list | Iterator[GlibcArena]:
@@ -12788,7 +12648,7 @@ class GefHeapManager(GefManager):
 
     def csize2tidx(self, size: int) -> int:
         return (
-            abs((size - self.min_chunk_size + self.malloc_alignment - 1))
+            abs(size - self.min_chunk_size + self.malloc_alignment - 1)
             // self.malloc_alignment
         )
 
@@ -12802,7 +12662,7 @@ class GefHeapManager(GefManager):
             return int(-1 * n // 1 * -1)
 
         malloc_alignment = self.malloc_alignment
-        return malloc_alignment * ceil((address / malloc_alignment))
+        return malloc_alignment * ceil(address / malloc_alignment)
 
 
 class GefSetting:
@@ -12824,7 +12684,6 @@ class GefSetting:
 
         for access, funcs in hooks.items():
             self.add_hook(access, funcs)
-        return
 
     def __str__(self) -> str:
         return (
@@ -12838,7 +12697,7 @@ class GefSetting:
             raise ValueError("invalid access type")
         for func in funcs:
             if not callable(func):
-                raise ValueError("hook is not callable")
+                raise TypeError("hook is not callable")
             self.hooks[access].append(func)
         return self
 
@@ -12906,7 +12765,6 @@ class GefSettingsManager(dict):
     def __invoke_read_hooks(self, setting: GefSetting) -> None:
         for callback in setting.hooks["on_read"]:
             callback()
-        return
 
     def __invoke_changed_hooks(self, setting: GefSetting, new_value: Any) -> None:
         old_value = setting.value
@@ -12925,7 +12783,7 @@ class GefSessionManager(GefManager):
 
     def __init__(self) -> None:
         self.reset_caches()
-        self.remote: "GefRemoteSessionManager | None" = None
+        self.remote: GefRemoteSessionManager | None = None
         self.remote_initializing: bool = False
         self.qemu_mode: bool = False
         self.coredump_mode: bool | None = None
@@ -12940,7 +12798,6 @@ class GefSessionManager(GefManager):
         self.constants = {}  # a dict for runtime constants (like 3rd party file paths)
         for constant in ("python3", "readelf", "nm", "file", "ps"):
             self.constants[constant] = which(constant)
-        return
 
     def reset_caches(self) -> None:
         super().reset_caches()
@@ -12951,7 +12808,6 @@ class GefSessionManager(GefManager):
         self._file = None
         self._maps: pathlib.Path | None = None
         self._root: pathlib.Path | None = None
-        return
 
     # Remote session lifecycle. The state is encoded by (`remote`, `remote_initializing`):
     #
@@ -12968,13 +12824,11 @@ class GefSessionManager(GefManager):
         if self.remote is not None:
             raise RuntimeError("A remote session is already active")
         self.remote_initializing = True
-        return
 
     def attach_remote(self, session: "GefRemoteSessionManager") -> None:
         """Enter the REMOTE state with a connected and set up `session`."""
         self.remote = session
         self.remote_initializing = False
-        return
 
     def end_remote(self, session: "GefRemoteSessionManager | None" = None) -> None:
         """Return to the LOCAL state, releasing the current remote session, or `session` if it
@@ -12984,7 +12838,6 @@ class GefSessionManager(GefManager):
         self.remote_initializing = False
         if session is not None:
             session.close()
-        return
 
     def __str__(self) -> str:
         _type = "Local" if self.remote is None else f"Remote/{self.remote.mode}"
@@ -13128,7 +12981,7 @@ class GefRemoteSessionManager(GefSessionManager):
             return self.name
 
         def __repr__(self):
-            return f"RemoteMode = {str(self)} ({int(self)})"
+            return f"RemoteMode = {self!s} ({int(self)})"
 
         def prompt_string(self) -> str:
             match self:
@@ -13287,7 +13140,6 @@ class GefUiManager(GefManager):
         self.highlight_table: dict[str, str] = {}
         self.watches: dict[int, tuple[int, str]] = {}
         self.context_messages: list[tuple[str, str]] = []
-        return
 
 
 class GefLibcManager(GefManager):
@@ -13300,7 +13152,6 @@ class GefLibcManager(GefManager):
         self._version: tuple[int, int] | None = None
         self._patch: int | None = None
         self._release: str | None = None
-        return
 
     def __str__(self) -> str:
         return f"Libc(version='{self.version}')"
@@ -13314,16 +13165,15 @@ class GefLibcManager(GefManager):
             self._version = GefLibcManager.find_libc_version()
 
         # Whenever auto-detection fails, try use the user-provided version.
-        if self._version == (0, 0):
-            if gef.config["gef.libc_version"]:
-                ver = [int(v) for v in gef.config["gef.libc_version"].split(".", 1)]
-                assert len(ver) >= 2
-                self._version = ver[0], ver[1]
+        if self._version == (0, 0) and gef.config["gef.libc_version"]:
+            ver = [int(v) for v in gef.config["gef.libc_version"].split(".", 1)]
+            assert len(ver) >= 2
+            self._version = ver[0], ver[1]
 
         return self._version
 
     @staticmethod
-    @lru_cache()
+    @lru_cache
     def find_libc_version() -> tuple[int, int]:
         """Attempt to determine the libc version. This operation can be long."""
         libc_sections = (
@@ -13376,7 +13226,6 @@ class Gef:
         self.ui = GefUiManager()
         self.libc = GefLibcManager()
         self.temp = {}
-        return
 
     def __str__(self) -> str:
         return f"Gef(binary='{self.binary or 'None'}', arch={self.arch})"
@@ -13392,7 +13241,6 @@ class Gef:
         self.memory = GefMemoryManager()
         self.heap = GefHeapManager()
         self.session = GefSessionManager()
-        return
 
     def setup(self) -> None:
         """Setup initialize the runtime setup, which may require for the `gef` to be not None."""
@@ -13400,7 +13248,6 @@ class Gef:
         self.gdb = GefCommand()
         self.gdb.setup()
         gdb.execute(f"save gdb-index '{self.config['gef.tempdir']}'")
-        return
 
     def reset_caches(self) -> None:
         """Recursively clean the cache of all the managers. Avoid calling this function directly, using `reset-cache`
@@ -13408,7 +13255,6 @@ class Gef:
         self.temp.clear()
         for mgr in (self.memory, self.heap, self.session, self.arch):
             mgr.reset_caches()
-        return
 
 
 def target_remote_hook():
@@ -13452,22 +13298,13 @@ def target_remote_posthook():
 
 
 if __name__ == "__main__":
-    if sys.version_info[0] == 2:
-        err(
-            "GEF has dropped Python2 support for GDB when it reached EOL on 2020/01/01."
-        )
-        err(
-            "If you require GEF for GDB+Python2, use https://github.com/hugsy/gef-legacy."
-        )
-        exit(1)
-
     if GDB_VERSION < GDB_MIN_VERSION or PYTHON_VERSION < PYTHON_MIN_VERSION:
         err(
             "You're using an old version of GDB. GEF will not work correctly. "
             f"Consider updating to GDB {'.'.join(map(str, GDB_MIN_VERSION))} or higher "
             f"(with Python {'.'.join(map(str, PYTHON_MIN_VERSION))} or higher)."
         )
-        exit(1)
+        sys.exit(1)
 
     # setup config
     gdb_initial_settings = (
@@ -13500,7 +13337,7 @@ if __name__ == "__main__":
             newpath += default_dbgsym_path
             gdb.execute(f"set {param_name} {newpath}")
     except gdb.error as e:
-        warn(f"Failed to set {param_name}, reason: {str(e)}")
+        warn(f"Failed to set {param_name}, reason: {e!s}")
 
     # load GEF, set up the managers and load the plugins, functions,
     gef = Gef()

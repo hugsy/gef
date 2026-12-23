@@ -3,16 +3,17 @@
 """
 
 import pytest
+
+from tests.base import RemoteGefUnitTestGeneric
 from tests.utils import (
     ERROR_INACTIVE_SESSION_MESSAGE,
     debug_target,
-    p64,
-    p32,
     is_64b,
     is_glibc_ge,
+    p32,
+    p64,
     u32,
 )
-from tests.base import RemoteGefUnitTestGeneric
 
 
 class CanaryCommand(RemoteGefUnitTestGeneric):

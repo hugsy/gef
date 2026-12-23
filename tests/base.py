@@ -1,10 +1,10 @@
 import os
 import pathlib
 import re
+import site
 import subprocess
 import tempfile
 import time
-
 import unittest
 
 import rpyc
@@ -52,7 +52,7 @@ class RemoteGefUnitTestGeneric(unittest.TestCase):
 
     def __setup(self):
         if not hasattr(self, "_target"):
-            setattr(self, "_target", debug_target("default"))
+            self._target = debug_target("default")
         else:
             assert isinstance(self._target, pathlib.Path)
             assert self._target.exists()
@@ -61,7 +61,14 @@ class RemoteGefUnitTestGeneric(unittest.TestCase):
         # Select a random tcp port for rpyc
         #
         self._port = get_random_port()
-        self._commands = ""
+
+        #
+        # Expose the venv packages (if any)
+        #
+        self._commands = f"""
+pi import sys
+pi sys.path[0:0] = {site.getsitepackages()!r}
+"""
 
         if COVERAGE_DIR:
             self._coverage_file = pathlib.Path(COVERAGE_DIR) / os.getenv(
@@ -82,7 +89,7 @@ source {RPYC_GEF_PATH}
 pi start_rpyc_service({self._port})
 """
 
-        self._initfile = tempfile.NamedTemporaryFile(mode="w", delete=False)
+        self._initfile = tempfile.NamedTemporaryFile(mode="w", delete=False)  # noqa: SIM115
         self._initfile.write(self._commands)
         self._initfile.flush()
         self._command = [

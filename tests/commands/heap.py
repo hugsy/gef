@@ -3,15 +3,16 @@ Heap commands test module
 """
 
 import pytest
+
 from tests.base import RemoteGefUnitTestGeneric
 from tests.utils import (
     ARCH,
     ERROR_INACTIVE_SESSION_MESSAGE,
     debug_target,
     findlines,
-    is_glibc_ge,
     is_32b,
     is_64b,
+    is_glibc_ge,
 )
 
 
@@ -245,7 +246,7 @@ class HeapCommandClass(RemoteGefUnitTestGeneric):
         assert len(lines) > 0
         self.assertEqual("== Chunk distribution by size ==", lines[0])
         self.assertIn("== Chunk distribution by flag ==", lines)
-        assert any(map(lambda x: "B<TraitA, TraitB>" in x, lines))
+        assert any("B<TraitA, TraitB>" in x for x in lines)
 
 
 class HeapCommandFastBins(RemoteGefUnitTestGeneric):

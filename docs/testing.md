@@ -62,7 +62,6 @@ A skeleton of a test module would look something like:
 `my-command` command test module
 """
 
-
 from tests.utils import RemoteGefUnitTestGeneric
 
 

@@ -10,10 +10,11 @@ jobs:
     name: Check formatting
     runs-on: ubuntu-latest
     steps:
-    - uses: actions/checkout@v6.0.1
-    - uses: actions/setup-python@v6.2.0
+    - uses: actions/checkout@v7.0.1
+    - uses: actions/setup-python@v7.1.0
       with:
         python-version: "3.10"
+    - run: pip install -r docs/requirements.txt -r tests/requirements.txt
     - uses: pre-commit/action@v3.0.1
 
   docs_link_check:
@@ -23,16 +24,16 @@ jobs:
       contents: read
     steps:
       - name: checkout
-        uses: actions/checkout@v6.0.1
+        uses: actions/checkout@v7.0.1
       - name: Restore lychee cache
         id: restore-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: .lycheecache
           key: cache-lychee-${{ github.sha }}
           restore-keys: cache-lychee-
       - name: Check links
-        uses: lycheeverse/lychee-action@v2.7.0
+        uses: lycheeverse/lychee-action@v2.9.0
         env:
           GITHUB_TOKEN: ${{secrets.GITHUB_TOKEN}}
         with:
@@ -40,7 +41,7 @@ jobs:
           fail: false
           workingDirectory: docs/
       - name: Save lychee cache
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         if: always()
         with:
           path: .lycheecache

@@ -41,7 +41,7 @@ class AliasesCommand(RemoteGefUnitTestGeneric):
         # test rm functionality
         gdb.execute("aliases rm alias_function_test")
         rm_res = gdb.execute("aliases ls", to_string=True).splitlines()
-        assert any(map(lambda line: "alias_function_test" not in line, rm_res))
+        assert any("alias_function_test" not in line for line in rm_res)
 
         matches = [x for x in gef.session.aliases if x.alias == "alias_function_test"]
         assert len(matches) == 0
