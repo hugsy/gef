@@ -4347,7 +4347,7 @@ def is_hex(pattern: str) -> bool:
 
 def continue_handler(_: "gdb.ContinueEvent") -> None:
     """GDB event handler for new object continue cases."""
-    return
+    gef.arch.reset_caches()
 
 
 def hook_stop_handler(_: "gdb.StopEvent") -> None:
@@ -5103,6 +5103,7 @@ class TraceReallocBreakpoint(gdb.Breakpoint):
         self.silent = True
 
     def stop(self) -> bool:
+        reset_all_caches()
         _, ptr = gef.arch.get_ith_parameter(0)
         _, size = gef.arch.get_ith_parameter(1)
         assert ptr is not None and size is not None
