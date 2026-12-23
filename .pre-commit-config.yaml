@@ -19,7 +19,7 @@ repos:
     rev: v1.5.0
     hooks:
       - id: ty-check
-        args: ['--python', '.venv']
+        args: []
 
   - repo: https://github.com/igorshubovych/markdownlint-cli
     rev: v0.50.1
