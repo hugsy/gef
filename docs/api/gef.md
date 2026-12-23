@@ -10,12 +10,11 @@
 - **GEF_DEFAULT_BRANCH**
 - **GEF_EXTRAS_DEFAULT_BRANCH**
 - **GDB_MIN_VERSION**
-- **GDB_VERSION**
 - **PYTHON_MIN_VERSION**
 - **PYTHON_VERSION**
+- **GDB_VERSION**
 - **DEFAULT_PAGE_ALIGN_SHIFT**
 - **DEFAULT_PAGE_SIZE**
-- **GEF_TEMP_DIR**
 - **GEF_MAX_STRING_LENGTH**
 - **LIBC_HEAP_MAIN_ARENA_DEFAULT_NAME**
 - **ANSI_SPLIT_RE**
@@ -30,11 +29,14 @@
 - **GEF_PROMPT**
 - **GEF_PROMPT_ON**
 - **GEF_PROMPT_OFF**
-- **PREFIX**
 - **gdb_initial_settings**
 - **cmd**
+- **default_dbgsym_path**
+- **param_name**
+- **dbgsym_paths**
 - **gef**
-- **errmsg**
+- **progspace**
+- **hook**
 
 ---
 
@@ -43,7 +45,7 @@
 ## <kbd>function</kbd> `http_get`
 
 ```python
-http_get(url: str) → Optional[bytes]
+http_get(url: str) → bytes | None
 ```
 
 Basic HTTP wrapper for GET request. Return the body of the page if HTTP code is OK, otherwise return None.
@@ -56,10 +58,10 @@ Basic HTTP wrapper for GET request. Return the body of the page if HTTP code is 
 ## <kbd>function</kbd> `update_gef`
 
 ```python
-update_gef(argv: List[str]) → int
+update_gef(argv: list[str]) → int
 ```
 
-Try to update `gef` to the latest version pushed on GitHub main branch. Return 0 on success, 1 on failure.
+Obsolete. Use `gef.sh`.
 
 
 ---
@@ -140,11 +142,7 @@ Store the content to be printed for a function in memory, and flush it on functi
 ## <kbd>function</kbd> `p8`
 
 ```python
-p8(
-    x: int,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → bytes
+p8(x: int, s: bool = False, e: 'Endianness | None' = None) → bytes
 ```
 
 Pack one byte respecting the current architecture endianness.
@@ -157,11 +155,7 @@ Pack one byte respecting the current architecture endianness.
 ## <kbd>function</kbd> `p16`
 
 ```python
-p16(
-    x: int,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → bytes
+p16(x: int, s: bool = False, e: 'Endianness | None' = None) → bytes
 ```
 
 Pack one word respecting the current architecture endianness.
@@ -174,11 +168,7 @@ Pack one word respecting the current architecture endianness.
 ## <kbd>function</kbd> `p32`
 
 ```python
-p32(
-    x: int,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → bytes
+p32(x: int, s: bool = False, e: 'Endianness | None' = None) → bytes
 ```
 
 Pack one dword respecting the current architecture endianness.
@@ -191,11 +181,7 @@ Pack one dword respecting the current architecture endianness.
 ## <kbd>function</kbd> `p64`
 
 ```python
-p64(
-    x: int,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → bytes
+p64(x: int, s: bool = False, e: 'Endianness | None' = None) → bytes
 ```
 
 Pack one qword respecting the current architecture endianness.
@@ -208,11 +194,7 @@ Pack one qword respecting the current architecture endianness.
 ## <kbd>function</kbd> `u8`
 
 ```python
-u8(
-    x: bytes,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → int
+u8(x: bytes, s: bool = False, e: 'Endianness | None' = None) → int
 ```
 
 Unpack one byte respecting the current architecture endianness.
@@ -225,11 +207,7 @@ Unpack one byte respecting the current architecture endianness.
 ## <kbd>function</kbd> `u16`
 
 ```python
-u16(
-    x: bytes,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → int
+u16(x: bytes, s: bool = False, e: 'Endianness | None' = None) → int
 ```
 
 Unpack one word respecting the current architecture endianness.
@@ -242,11 +220,7 @@ Unpack one word respecting the current architecture endianness.
 ## <kbd>function</kbd> `u32`
 
 ```python
-u32(
-    x: bytes,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → int
+u32(x: bytes, s: bool = False, e: 'Endianness | None' = None) → int
 ```
 
 Unpack one dword respecting the current architecture endianness.
@@ -259,11 +233,7 @@ Unpack one dword respecting the current architecture endianness.
 ## <kbd>function</kbd> `u64`
 
 ```python
-u64(
-    x: bytes,
-    s: bool = False,
-    e: Optional[ForwardRef('Endianness')] = None
-) → int
+u64(x: bytes, s: bool = False, e: 'Endianness | None' = None) → int
 ```
 
 Unpack one qword respecting the current architecture endianness.
@@ -302,7 +272,7 @@ Check if GDB is running.
 ## <kbd>function</kbd> `calling_function`
 
 ```python
-calling_function() → Optional[str]
+calling_function(frame: int = 3) → str | None
 ```
 
 Return the name of the calling function
@@ -585,29 +555,14 @@ wrapped_f(*args: Any, **kwargs: Any) → Any
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=FakeExit"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `FakeExit`
-
-```python
-FakeExit(*args: Any, **kwargs: Any) → NoReturn
-```
-
-
-
-
-
-
----
-
 <a href="https://cs.github.com/hugsy/gef?q=parse_arguments"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `parse_arguments`
 
 ```python
 parse_arguments(
-    required_arguments: Dict[Union[str, Tuple[str, str]], Any],
-    optional_arguments: Dict[Union[str, Tuple[str, str]], Any]
+    required_arguments: dict[str | tuple[str, str], typing.Any],
+    optional_arguments: dict[str | tuple[str, str], typing.Any]
 ) → Callable
 ```
 
@@ -624,6 +579,8 @@ Argument parsing decorator.
 search_for_main_arena() → int
 ```
 
+
+
 `search_for_main_arena` is **DEPRECATED** and will be removed in the future.
  Use GefHeapManager.find_main_arena_addr()
 
@@ -635,8 +592,10 @@ search_for_main_arena() → int
 ## <kbd>function</kbd> `get_libc_version`
 
 ```python
-get_libc_version() → Tuple[int, ...]
+get_libc_version() → tuple[int, ...]
 ```
+
+
 
 `get_libc_version` is **DEPRECATED** and will be removed in the future.
  Use GefLibcManager.find_libc_version()
@@ -649,11 +608,7 @@ get_libc_version() → Tuple[int, ...]
 ## <kbd>function</kbd> `titlify`
 
 ```python
-titlify(
-    text: str,
-    color: Optional[str] = None,
-    msg_color: Optional[str] = None
-) → str
+titlify(text: str, color: str | None = None, msg_color: str | None = None) → str
 ```
 
 Print a centered title.
@@ -910,6 +865,8 @@ gef_makedirs(path: str, mode: int = 493) → Path
 ```
 
 Recursive mkdir() creation. If successful, return the absolute path of the directory created.
+ `gef_makedirs` is **DEPRECATED** and will be removed in the future.
+ use `pathlib.Path(...).mkdir()`
 
 
 ---
@@ -940,7 +897,7 @@ Disassemble instructions from `start_pc` (Integer). Accepts the following named
 ## <kbd>function</kbd> `gdb_get_nth_previous_instruction_address`
 
 ```python
-gdb_get_nth_previous_instruction_address(addr: int, n: int) → Optional[int]
+gdb_get_nth_previous_instruction_address(addr: int, n: int) → int | None
 ```
 
 Return the address (Integer) of the `n`-th instruction before `addr`.
@@ -956,7 +913,9 @@ Return the address (Integer) of the `n`-th instruction before `addr`.
 gdb_get_nth_next_instruction_address(addr: int, n: int) → int
 ```
 
-Return the address (Integer) of the `n`-th instruction after `addr`.
+Return the address of the `n`-th instruction after `addr`.
+ `gdb_get_nth_next_instruction_address` is **DEPRECATED** and will be removed in the future.
+ Use `gef_instruction_n().address`
 
 
 ---
@@ -969,7 +928,7 @@ Return the address (Integer) of the `n`-th instruction after `addr`.
 gef_instruction_n(addr: int, n: int) → Instruction
 ```
 
-Return the `n`-th instruction after `addr` as an Instruction object.
+Return the `n`-th instruction after `addr` as an Instruction object. Note that `n` is treated as an positive index, starting from 0 (current instruction address)
 
 
 ---
@@ -1036,10 +995,10 @@ Disassemble `nb_insn` instructions after `addr` and `nb_prev` before `addr`. Ret
 
 ```python
 gef_execute_external(
-    command: Sequence[str],
+    command: Sequence[str | bytes | os.PathLike[str] | os.PathLike[bytes]] | bytes | os.PathLike[str] | os.PathLike[bytes],
     as_list: bool = False,
     **kwargs: Any
-) → Union[str, List[str]]
+) → str | list[str]
 ```
 
 Execute an external command and return the result.
@@ -1065,11 +1024,28 @@ Execute the parameter `source` as GDB command. This is done by writing `commands
 ## <kbd>function</kbd> `checksec`
 
 ```python
-checksec(filename: str) → Dict[str, bool]
+checksec(filename: str) → dict[str, bool]
 ```
+
+
 
 `checksec` is **DEPRECATED** and will be removed in the future.
  Use Elf(fname).checksec()
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=get_arch"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `get_arch`
+
+```python
+get_arch() → str
+```
+
+Return the binary's architecture.
+ `get_arch` is **DEPRECATED** and will be removed in the future.
+ Use `gef.arch` instead
 
 
 ---
@@ -1079,7 +1055,7 @@ checksec(filename: str) → Dict[str, bool]
 ## <kbd>function</kbd> `get_entry_point`
 
 ```python
-get_entry_point() → Optional[int]
+get_entry_point() → int | None
 ```
 
 Return the binary entry point.
@@ -1112,6 +1088,8 @@ is_pie(fpath: str) → bool
 is_big_endian() → bool
 ```
 
+
+
 `is_big_endian` is **DEPRECATED** and will be removed in the future.
  Prefer `gef.arch.endianness == Endianness.BIG_ENDIAN`
 
@@ -1126,6 +1104,8 @@ is_big_endian() → bool
 is_little_endian() → bool
 ```
 
+
+
 `is_little_endian` is **DEPRECATED** and will be removed in the future.
  gef.arch.endianness == Endianness.LITTLE_ENDIAN
 
@@ -1137,7 +1117,7 @@ is_little_endian() → bool
 ## <kbd>function</kbd> `flags_to_human`
 
 ```python
-flags_to_human(reg_value: int, value_table: Dict[int, str]) → str
+flags_to_human(reg_value: int, value_table: dict[int, str]) → str
 ```
 
 Return a human readable string showing the flag states.
@@ -1154,6 +1134,8 @@ register_architecture(
     cls: Type[ForwardRef('Architecture')]
 ) → Type[ForwardRef('Architecture')]
 ```
+
+
 
 `register_architecture` is **DEPRECATED** and will be removed in the future.
  Using the decorator `register_architecture` is unnecessary
@@ -1252,7 +1234,7 @@ Cast a gdb.Value to unsigned long.
 ## <kbd>function</kbd> `get_path_from_info_proc`
 
 ```python
-get_path_from_info_proc() → Optional[str]
+get_path_from_info_proc() → str | None
 ```
 
 
@@ -1270,8 +1252,139 @@ get_path_from_info_proc() → Optional[str]
 get_os() → str
 ```
 
+
+
 `get_os` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.os`
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_target_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_target_remote`
+
+```python
+is_target_remote(conn: gdb.TargetConnection | None = None) → bool
+```
+
+Returns True for `remote` only.
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_target_extended_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_target_extended_remote`
+
+```python
+is_target_extended_remote(conn: gdb.TargetConnection | None = None) → bool
+```
+
+Returns True for `extended-remote` only.
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_target_remote_or_extended"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_target_remote_or_extended`
+
+```python
+is_target_remote_or_extended(conn: gdb.TargetConnection | None = None) → bool
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_running_in_qemu"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_running_in_qemu`
+
+```python
+is_running_in_qemu() → bool
+```
+
+See https://www.qemu.org/docs/master/system/gdb.html
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_running_in_qemu_user"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_running_in_qemu_user`
+
+```python
+is_running_in_qemu_user() → bool
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_running_in_qemu_system"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_running_in_qemu_system`
+
+```python
+is_running_in_qemu_system() → bool
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_running_in_gdbserver"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_running_in_gdbserver`
+
+```python
+is_running_in_gdbserver() → bool
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_running_in_rr"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_running_in_rr`
+
+```python
+is_running_in_rr() → bool
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=is_target_coredump"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `is_target_coredump`
+
+```python
+is_target_coredump() → bool
+```
+
+
+
+
 
 
 ---
@@ -1281,7 +1394,7 @@ get_os() → str
 ## <kbd>function</kbd> `get_filepath`
 
 ```python
-get_filepath() → Optional[str]
+get_filepath() → str | None
 ```
 
 Return the local absolute path of the file currently debugged.
@@ -1307,7 +1420,7 @@ Attempt to get the length of the raw bytes of a function.
 ## <kbd>function</kbd> `process_lookup_address`
 
 ```python
-process_lookup_address(address: int) → Optional[__main__.Section]
+process_lookup_address(address: int) → __main__.Section | None
 ```
 
 Look up for an address in memory. Return an Address object if found, None otherwise.
@@ -1346,7 +1459,7 @@ Return whether provided string is a hexadecimal value.
 ## <kbd>function</kbd> `continue_handler`
 
 ```python
-continue_handler(_: 'gdb.Event') → None
+continue_handler(_: 'gdb.ContinueEvent') → None
 ```
 
 GDB event handler for new object continue cases.
@@ -1372,7 +1485,7 @@ GDB event handler for stop cases.
 ## <kbd>function</kbd> `new_objfile_handler`
 
 ```python
-new_objfile_handler(evt: Optional[ForwardRef('gdb.NewObjFileEvent')]) → None
+new_objfile_handler(evt: 'gdb.NewObjFileEvent | None') → None
 ```
 
 GDB event handler for new object file cases.
@@ -1424,7 +1537,7 @@ GDB event handler for reg changes cases.
 ## <kbd>function</kbd> `get_terminal_size`
 
 ```python
-get_terminal_size() → Tuple[int, int]
+get_terminal_size() → tuple[int, int]
 ```
 
 Return the current terminal size.
@@ -1437,7 +1550,7 @@ Return the current terminal size.
 ## <kbd>function</kbd> `reset_architecture`
 
 ```python
-reset_architecture(arch: Optional[str] = None) → None
+reset_architecture(arch: str | None = None) → None
 ```
 
 Sets the current architecture. If an architecture is explicitly specified by parameter, try to use that one. If this fails, an `OSError` exception will occur. If no architecture is specified, then GEF will attempt to determine automatically based on the current ELF target. If this fails, an `OSError` exception will occur.
@@ -1453,7 +1566,7 @@ Sets the current architecture. If an architecture is explicitly specified by par
 get_memory_alignment(in_bits: bool = False) → int
 ```
 
-Try to determine the size of a pointer on this system.  First, try to parse it out of the ELF header.  Next, use the size of `size_t`.  Finally, try the size of $pc.  If `in_bits` is set to True, the result is returned in bits, otherwise in  bytes.
+Try to determine the size of a pointer on this system. First, try to parse it out of the ELF header. Next, use the size of `size_t`. Finally, try the size of $pc. If `in_bits` is set to True, the result is returned in bits, otherwise in bytes.
  `get_memory_alignment` is **DEPRECATED** and will be removed in the future.
  Use `gef.arch.ptrsize` instead
 
@@ -1575,6 +1688,8 @@ is_remote_debug() → bool
 ```
 
 "Return True is the current debugging session is running through GDB remote session.
+ `is_remote_debug` is **DEPRECATED** and will be removed in the future.
+ Use `is_target_remote()`
 
 
 ---
@@ -1584,7 +1699,7 @@ is_remote_debug() → bool
 ## <kbd>function</kbd> `de_bruijn`
 
 ```python
-de_bruijn(alphabet: bytes, n: int) → Generator[str, NoneType, NoneType]
+de_bruijn(alphabet: bytes, n: int) → Generator[int, NoneType, NoneType]
 ```
 
 De Bruijn sequence for alphabet and subsequences of length n (for compat. w/ pwnlib).
@@ -1610,7 +1725,7 @@ Create a `length` byte bytearray of a de Bruijn cyclic pattern.
 ## <kbd>function</kbd> `safe_parse_and_eval`
 
 ```python
-safe_parse_and_eval(value: str) → Optional[ForwardRef('gdb.Value')]
+safe_parse_and_eval(value: str) → gdb.Value | None
 ```
 
 GEF wrapper for gdb.parse_and_eval(): this function returns None instead of raising gdb.error if the eval failed.
@@ -1623,7 +1738,7 @@ GEF wrapper for gdb.parse_and_eval(): this function returns None instead of rais
 ## <kbd>function</kbd> `gef_convenience`
 
 ```python
-gef_convenience(value: Union[str, bytes]) → str
+gef_convenience(value: str | bytes) → str
 ```
 
 Defines a new convenience value.
@@ -1652,6 +1767,8 @@ Parses an address range (e.g. 0x400000-0x401000)
 gef_get_pie_breakpoint(num: int) → PieVirtualBreakpoint
 ```
 
+
+
 `gef_get_pie_breakpoint` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.pie_breakpoints[num]`
 
@@ -1665,6 +1782,8 @@ gef_get_pie_breakpoint(num: int) → PieVirtualBreakpoint
 ```python
 endian_str() → str
 ```
+
+
 
 `endian_str` is **DEPRECATED** and will be removed in the future.
  Use `str(gef.arch.endianness)` instead
@@ -1680,6 +1799,8 @@ endian_str() → str
 get_gef_setting(name: str) → Any
 ```
 
+
+
 `get_gef_setting` is **DEPRECATED** and will be removed in the future.
  Use `gef.config[key]`
 
@@ -1693,6 +1814,8 @@ get_gef_setting(name: str) → Any
 ```python
 set_gef_setting(name: str, value: Any) → None
 ```
+
+
 
 `set_gef_setting` is **DEPRECATED** and will be removed in the future.
  Use `gef.config[key] = value`
@@ -1708,6 +1831,8 @@ set_gef_setting(name: str, value: Any) → None
 gef_getpagesize() → int
 ```
 
+
+
 `gef_getpagesize` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.pagesize`
 
@@ -1719,8 +1844,10 @@ gef_getpagesize() → int
 ## <kbd>function</kbd> `gef_read_canary`
 
 ```python
-gef_read_canary() → Optional[Tuple[int, int]]
+gef_read_canary() → tuple[int, int] | None
 ```
+
+
 
 `gef_read_canary` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.canary`
@@ -1736,6 +1863,8 @@ gef_read_canary() → Optional[Tuple[int, int]]
 get_pid() → int
 ```
 
+
+
 `get_pid` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.pid`
 
@@ -1750,6 +1879,8 @@ get_pid() → int
 get_filename() → str
 ```
 
+
+
 `get_filename` is **DEPRECATED** and will be removed in the future.
  Use `gef.session.file.name`
 
@@ -1761,8 +1892,10 @@ get_filename() → str
 ## <kbd>function</kbd> `get_glibc_arena`
 
 ```python
-get_glibc_arena() → Optional[__main__.GlibcArena]
+get_glibc_arena() → __main__.GlibcArena | None
 ```
+
+
 
 `get_glibc_arena` is **DEPRECATED** and will be removed in the future.
  Use `gef.heap.main_arena`
@@ -1775,8 +1908,10 @@ get_glibc_arena() → Optional[__main__.GlibcArena]
 ## <kbd>function</kbd> `get_register`
 
 ```python
-get_register(regname) → Optional[int]
+get_register(regname) → int | None
 ```
+
+
 
 `get_register` is **DEPRECATED** and will be removed in the future.
  Use `gef.arch.register(regname)`
@@ -1789,8 +1924,10 @@ get_register(regname) → Optional[int]
 ## <kbd>function</kbd> `get_process_maps`
 
 ```python
-get_process_maps() → List[__main__.Section]
+get_process_maps() → list[__main__.Section]
 ```
+
+
 
 `get_process_maps` is **DEPRECATED** and will be removed in the future.
  Use `gef.memory.maps`
@@ -1803,8 +1940,10 @@ get_process_maps() → List[__main__.Section]
 ## <kbd>function</kbd> `set_arch`
 
 ```python
-set_arch(arch: Optional[str] = None, _: Optional[str] = None) → None
+set_arch(arch: str | None = None, _: str | None = None) → None
 ```
+
+
 
 `set_arch` is **DEPRECATED** and will be removed in the future.
  Use `reset_architecture`
@@ -1820,14 +1959,34 @@ set_arch(arch: Optional[str] = None, _: Optional[str] = None) → None
 register_external_context_pane(
     pane_name: str,
     display_pane_function: Callable[[], NoneType],
-    pane_title_function: Callable[[], Optional[str]],
-    condition: Optional[Callable[[], bool]] = None
+    pane_title_function: Callable[[], str | None],
+    condition: Callable[[], bool] | None = None
 ) → None
 ```
 
 Registering function for new GEF Context View. pane_name: a string that has no spaces (used in settings) display_pane_function: a function that uses gef_print() to print strings pane_title_function: a function that returns a string or None, which will be displayed as the title. If None, no title line is displayed. condition: an optional callback: if not None, the callback will be executed first. If it returns true,  then only the pane title and content will displayed. Otherwise, it's simply skipped.
 
 Example usage for a simple text to show when we hit a syscall: def only_syscall(): return gef_current_instruction(gef.arch.pc).is_syscall() def display_pane():  gef_print("Wow, I am a context pane!") def pane_title():  return "example:pane" register_external_context_pane("example_pane", display_pane, pane_title, only_syscall)
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=register_external_context_layout_mapping"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `register_external_context_layout_mapping`
+
+```python
+register_external_context_layout_mapping(
+    current_pane_name: str,
+    display_pane_function: Callable[[], NoneType],
+    pane_title_function: Callable[[], str | None],
+    condition: Callable[[], bool] | None = None
+) → None
+```
+
+
+
+
 
 
 ---
@@ -1876,8 +2035,9 @@ register_priority_command(
 ) → Type[ForwardRef('GenericCommand')]
 ```
 
-Decorator for registering new command with priority, meaning that it must  loaded before the other generic commands.
+Decorator for registering new command with priority, meaning that it must loaded before the other generic commands.
  `register_priority_command` is **DEPRECATED** and will be removed in the future.
+
 
 
 ---
@@ -1888,8 +2048,8 @@ Decorator for registering new command with priority, meaning that it must  loade
 
 ```python
 register(
-    cls: Union[Type[ForwardRef('GenericCommand')], Type[ForwardRef('GenericFunction')]]
-) → Union[Type[ForwardRef('GenericCommand')], Type[ForwardRef('GenericFunction')]]
+    cls: Type[ForwardRef('ValidCommandType')] | Type[ForwardRef('ValidFunctionType')]
+) → Type[ForwardRef('ValidCommandType')] | Type[ForwardRef('ValidFunctionType')]
 ```
 
 
@@ -1911,6 +2071,50 @@ register_function(
 
 Decorator for registering a new convenience function to GDB.
  `register_function` is **DEPRECATED** and will be removed in the future.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=target_remote_hook"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `target_remote_hook`
+
+```python
+target_remote_hook()
+```
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=restore_context_after_target_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `restore_context_after_target_remote`
+
+```python
+restore_context_after_target_remote() → None
+```
+
+Re-enable the context disabled by `target_remote_hook` (no-op if it was not).
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=target_remote_posthook"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `target_remote_posthook`
+
+```python
+target_remote_posthook()
+```
+
+
+
+
 
 
 ---
@@ -2006,7 +2210,7 @@ canary_address() → int
 ## <kbd>function</kbd> `AARCH64.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -2020,7 +2224,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `AARCH64.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -2032,7 +2236,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `AARCH64.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -2058,7 +2262,7 @@ Determine if the CPU is currently in AARCH32 mode from runtime.
 ## <kbd>function</kbd> `AARCH64.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -2180,7 +2384,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `AARCH64.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -2289,7 +2493,7 @@ canary_address() → int
 ## <kbd>function</kbd> `ARM.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -2303,7 +2507,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `ARM.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -2315,7 +2519,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `ARM.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -2329,7 +2533,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int
 ## <kbd>function</kbd> `ARM.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -2439,7 +2643,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `ARM.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -2480,10 +2684,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -2498,6 +2704,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -2508,7 +2716,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ASLRCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -2525,6 +2733,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -2537,6 +2747,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -2633,7 +2845,7 @@ __init__(**kwargs: Any) → None
 ## <kbd>function</kbd> `Address.dereference`
 
 ```python
-dereference() → Optional[int]
+dereference() → int | None
 ```
 
 
@@ -2718,10 +2930,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -2736,6 +2950,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -2746,7 +2962,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `AliasesAddCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -2763,6 +2979,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -2775,6 +2993,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -2871,10 +3091,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -2889,6 +3111,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -2899,7 +3123,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `AliasesCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -2916,6 +3140,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -2928,6 +3154,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -3024,10 +3252,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -3042,6 +3272,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -3052,7 +3284,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `AliasesListCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -3069,6 +3301,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -3081,6 +3315,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -3177,10 +3413,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -3195,6 +3433,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -3205,7 +3445,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `AliasesRmCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -3222,6 +3462,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -3234,6 +3476,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -3285,6 +3529,675 @@ pre_load() → None
 <a href="https://cs.github.com/hugsy/gef?q=AliasesRmCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `AliasesRmCommand.usage`
+
+```python
+usage() → None
+```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `AlreadyRegisteredException`
+
+
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `ArchCommand`
+Manage the current loaded architecture.
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.__init__`
+
+```python
+__init__() → None
+```
+
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> ArchCommand.settings
+
+Return the list of settings for this command.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.add_setting`
+
+```python
+add_setting(
+    name: str,
+    value: tuple[typing.Any, type, str],
+    description: str = ''
+) → None
+```
+
+
+
+`add_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.del_setting`
+
+```python
+del_setting(name: str) → None
+```
+
+
+
+`del_setting` is **DEPRECATED** and will be removed in the future.
+ Use `del self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.do_invoke`
+
+```python
+do_invoke(argv: list[str]) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.get_setting`
+
+```python
+get_setting(name: str) → Any
+```
+
+
+
+`get_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.has_setting`
+
+```python
+has_setting(name: str) → bool
+```
+
+
+
+`has_setting` is **DEPRECATED** and will be removed in the future.
+ Use `setting_name in self` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.invoke`
+
+```python
+invoke(args: str, from_tty: bool) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.post_load`
+
+```python
+post_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.pre_load`
+
+```python
+pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchCommand.usage`
+
+```python
+usage() → None
+```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `ArchGetCommand`
+Get the current loaded architecture.
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.__init__`
+
+```python
+__init__(*args: Any, **kwargs: Any) → None
+```
+
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> ArchGetCommand.settings
+
+Return the list of settings for this command.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.add_setting`
+
+```python
+add_setting(
+    name: str,
+    value: tuple[typing.Any, type, str],
+    description: str = ''
+) → None
+```
+
+
+
+`add_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.del_setting`
+
+```python
+del_setting(name: str) → None
+```
+
+
+
+`del_setting` is **DEPRECATED** and will be removed in the future.
+ Use `del self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.do_invoke`
+
+```python
+do_invoke(args: list[str]) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.get_setting`
+
+```python
+get_setting(name: str) → Any
+```
+
+
+
+`get_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.has_setting`
+
+```python
+has_setting(name: str) → bool
+```
+
+
+
+`has_setting` is **DEPRECATED** and will be removed in the future.
+ Use `setting_name in self` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.invoke`
+
+```python
+invoke(args: str, from_tty: bool) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.post_load`
+
+```python
+post_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.pre_load`
+
+```python
+pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchGetCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchGetCommand.usage`
+
+```python
+usage() → None
+```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `ArchListCommand`
+List the available architectures.
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.__init__`
+
+```python
+__init__(*args: Any, **kwargs: Any) → None
+```
+
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> ArchListCommand.settings
+
+Return the list of settings for this command.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.add_setting`
+
+```python
+add_setting(
+    name: str,
+    value: tuple[typing.Any, type, str],
+    description: str = ''
+) → None
+```
+
+
+
+`add_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.del_setting`
+
+```python
+del_setting(name: str) → None
+```
+
+
+
+`del_setting` is **DEPRECATED** and will be removed in the future.
+ Use `del self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.do_invoke`
+
+```python
+do_invoke(args: list[str]) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.get_setting`
+
+```python
+get_setting(name: str) → Any
+```
+
+
+
+`get_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.has_setting`
+
+```python
+has_setting(name: str) → bool
+```
+
+
+
+`has_setting` is **DEPRECATED** and will be removed in the future.
+ Use `setting_name in self` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.invoke`
+
+```python
+invoke(args: str, from_tty: bool) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.post_load`
+
+```python
+post_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.pre_load`
+
+```python
+pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchListCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchListCommand.usage`
+
+```python
+usage() → None
+```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `ArchSetCommand`
+Set the current loaded architecture.
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.__init__`
+
+```python
+__init__(*args: Any, **kwargs: Any) → None
+```
+
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> ArchSetCommand.settings
+
+Return the list of settings for this command.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.add_setting`
+
+```python
+add_setting(
+    name: str,
+    value: tuple[typing.Any, type, str],
+    description: str = ''
+) → None
+```
+
+
+
+`add_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.complete"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.complete`
+
+```python
+complete(text: str, word: str) → list[str]
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.del_setting`
+
+```python
+del_setting(name: str) → None
+```
+
+
+
+`del_setting` is **DEPRECATED** and will be removed in the future.
+ Use `del self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.do_invoke`
+
+```python
+do_invoke(args: list[str]) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.get_setting`
+
+```python
+get_setting(name: str) → Any
+```
+
+
+
+`get_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.has_setting`
+
+```python
+has_setting(name: str) → bool
+```
+
+
+
+`has_setting` is **DEPRECATED** and will be removed in the future.
+ Use `setting_name in self` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.invoke`
+
+```python
+invoke(args: str, from_tty: bool) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.post_load`
+
+```python
+post_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.pre_load`
+
+```python
+pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=ArchSetCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ArchSetCommand.usage`
 
 ```python
 usage() → None
@@ -3372,7 +4285,7 @@ canary_address() → int
 ## <kbd>function</kbd> `Architecture.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -3386,7 +4299,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `Architecture.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -3398,7 +4311,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `Architecture.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -3412,7 +4325,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `Architecture.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -3510,7 +4423,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `Architecture.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -3552,7 +4465,7 @@ __init__() → None
 ## <kbd>function</kbd> `BssBaseFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -3566,7 +4479,7 @@ arg_to_long(args: List, index: int, default: int = 0) → int
 ## <kbd>function</kbd> `BssBaseFunction.do_invoke`
 
 ```python
-do_invoke(args: List) → int
+do_invoke(args: list) → int
 ```
 
 
@@ -3623,10 +4536,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -3641,6 +4556,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -3651,7 +4568,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `CanaryCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -3668,6 +4585,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -3680,6 +4599,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -3776,10 +4697,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -3794,6 +4717,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -3804,7 +4729,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ChangeFdCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -3835,6 +4760,8 @@ get_fd_from_result(res: str) → int
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -3847,6 +4774,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -3983,10 +4912,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -4001,6 +4932,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -4011,7 +4944,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ChecksecCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -4028,6 +4961,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -4040,6 +4975,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -4339,10 +5276,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -4354,7 +5293,7 @@ add_setting(
 ## <kbd>function</kbd> `ContextCommand.addr_has_breakpoint`
 
 ```python
-addr_has_breakpoint(address: int, bp_locations: List[str]) → bool
+addr_has_breakpoint(address: int, bp_locations: list[str]) → bool
 ```
 
 
@@ -4480,7 +5419,7 @@ context_threads() → None
 ## <kbd>function</kbd> `ContextCommand.context_title`
 
 ```python
-context_title(m: Optional[str]) → None
+context_title(m: str | None) → None
 ```
 
 
@@ -4511,6 +5450,8 @@ context_trace() → None
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -4521,7 +5462,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ContextCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -4566,6 +5507,8 @@ get_pc_context_info(pc: int, line: str) → str
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -4578,6 +5521,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -4606,7 +5551,7 @@ invoke(args: str, from_tty: bool) → None
 line_has_breakpoint(
     file_name: str,
     line_number: int,
-    bp_locations: List[str]
+    bp_locations: list[str]
 ) → bool
 ```
 
@@ -4744,10 +5689,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -4762,6 +5709,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -4772,7 +5721,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `DereferenceCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -4789,6 +5738,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -4801,6 +5752,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -4911,10 +5864,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -4929,6 +5884,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -4939,7 +5896,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `DetailRegistersCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -4956,6 +5913,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -4968,6 +5927,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -5032,9 +5993,7 @@ usage() → None
 ---
 
 ## <kbd>class</kbd> `DisableContextOutputContext`
-
-
-
+Hide the context pane for the duration of the block. The previous visibility is restored on exit (even on exception), so these blocks can be safely nested.
 
 
 
@@ -5044,7 +6003,7 @@ usage() → None
 
 ## <kbd>class</kbd> `Elf`
 Basic ELF parsing. Ref:
-- https://refspecs.linuxfoundation.org/elf/TIS1.1.pdf
+- http://www.skyfree.org/linux/references/ELF_Format.pdf
 - https://refspecs.linuxfoundation.org/elf/elfspec_ppc.pdf
 - https://refspecs.linuxfoundation.org/ELF/ppc64/PPC-elf64abi.html
 
@@ -5053,7 +6012,7 @@ Basic ELF parsing. Ref:
 ## <kbd>function</kbd> `Elf.__init__`
 
 ```python
-__init__(path: Union[str, pathlib.Path]) → None
+__init__(path: str | pathlib.Path) → None
 ```
 
 Instantiate an ELF object. A valid ELF must be provided, or an exception will be thrown.
@@ -5115,7 +6074,7 @@ read(size: int) → bytes
 ## <kbd>function</kbd> `Elf.read_and_unpack`
 
 ```python
-read_and_unpack(fmt: str) → Tuple[Any, ...]
+read_and_unpack(fmt: str) → tuple[Any, ...]
 ```
 
 
@@ -5172,10 +6131,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -5190,6 +6151,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -5200,7 +6163,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ElfInfoCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -5217,6 +6180,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -5229,6 +6194,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -5293,7 +6260,9 @@ usage() → None
 ---
 
 ## <kbd>class</kbd> `Endianness`
-An enumeration.
+
+
+
 
 
 
@@ -5369,10 +6338,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -5387,6 +6358,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -5397,7 +6370,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `EntryPointBreakCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -5414,6 +6387,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -5426,6 +6401,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -5493,7 +6470,7 @@ set_init_tbreak(addr: int) → EntryBreakBreakpoint
 ## <kbd>function</kbd> `EntryPointBreakCommand.set_init_tbreak_pie`
 
 ```python
-set_init_tbreak_pie(addr: int, argv: List[str]) → EntryBreakBreakpoint
+set_init_tbreak_pie(addr: int, argv: list[str]) → EntryBreakBreakpoint
 ```
 
 
@@ -5592,7 +6569,7 @@ clear_caches() → None
 ## <kbd>function</kbd> `FileFormat.__init__`
 
 ```python
-__init__(path: Union[str, pathlib.Path]) → None
+__init__(path: str | pathlib.Path) → None
 ```
 
 
@@ -5663,10 +6640,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -5681,6 +6660,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -5691,7 +6672,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `FlagsCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -5708,6 +6689,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -5720,6 +6703,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -5851,10 +6836,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -5869,6 +6856,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -5879,7 +6868,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `FormatStringSearchCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -5896,6 +6885,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -5908,6 +6899,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -6111,7 +7104,30 @@ invoke(args: Any, from_tty: bool) → None
 ## <kbd>function</kbd> `GefAlias.lookup_command`
 
 ```python
-lookup_command(cmd: str) → Optional[Tuple[str, __main__.GenericCommand]]
+lookup_command(cmd: str) → tuple[str, __main__.GenericCommand] | None
+```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `GefArgumentParser`
+An `ArgumentParser` that reports `--help` and malformed arguments back to its caller instead of calling `sys.exit()`, which would take GDB down with it.
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefArgumentParser.exit"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefArgumentParser.exit`
+
+```python
+exit(status: int = 0, message: str | None = None) → NoReturn
 ```
 
 
@@ -6151,6 +7167,7 @@ __init__() → None
 
 
 
+`loaded_commands` is **DEPRECATED** and will be removed in the future.
 
 
 ---
@@ -6159,6 +7176,7 @@ __init__() → None
 
 
 
+`loaded_functions` is **DEPRECATED** and will be removed in the future.
 
 
 ---
@@ -6167,9 +7185,27 @@ __init__() → None
 
 
 
+`missing_commands` is **DEPRECATED** and will be removed in the future.
 
 
 
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefCommand.add_context_layout_mapping"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefCommand.add_context_layout_mapping`
+
+```python
+add_context_layout_mapping(
+    current_pane_name: str,
+    display_pane_function: Callable,
+    pane_title_function: Callable,
+    condition: Callable | None
+) → None
+```
+
+Add a new context layout mapping.
 
 ---
 
@@ -6182,7 +7218,7 @@ add_context_pane(
     pane_name: str,
     display_pane_function: Callable,
     pane_title_function: Callable,
-    condition: Optional[Callable]
+    condition: Callable | None
 ) → None
 ```
 
@@ -6221,12 +7257,10 @@ Load all the commands and functions defined by GEF into GDB.
 ## <kbd>function</kbd> `GefCommand.load_extra_plugins`
 
 ```python
-load_extra_plugins() → int
+load_extra_plugins(extra_plugins_dir: pathlib.Path | None = None) → int
 ```
 
-
-
-
+Load the plugins from the gef-extras setting. Returns the number of new plugins added.
 
 ---
 
@@ -6284,7 +7318,7 @@ __init__() → None
 ## <kbd>function</kbd> `GefConfigCommand.complete`
 
 ```python
-complete(text: str, word: str) → List[str]
+complete(text: str, word: str) → list[str]
 ```
 
 
@@ -6340,7 +7374,7 @@ print_settings() → None
 ## <kbd>function</kbd> `GefConfigCommand.set_setting`
 
 ```python
-set_setting(argv: Tuple[str, Any]) → None
+set_setting(argv: list[str]) → bool
 ```
 
 
@@ -6383,10 +7417,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -6400,6 +7436,8 @@ add_setting(
 ```python
 del_setting(name: str) → None
 ```
+
+
 
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
@@ -6428,6 +7466,8 @@ do_invoke(argv) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -6440,6 +7480,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -6804,6 +7846,92 @@ __init__() → None
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.append"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.append`
+
+```python
+append(section: __main__.Section)
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.lookup"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.lookup`
+
+```python
+lookup(address: int) → Section | None
+```
+
+Return the mapped `Section` holding `address`, or None if unmapped.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.parse_gdb_info_proc_maps"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.parse_gdb_info_proc_maps`
+
+```python
+parse_gdb_info_proc_maps() → Generator[__main__.Section, NoneType, NoneType]
+```
+
+Get the memory mapping from GDB's command `info proc mappings`.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.parse_gdb_maintenance_info_sections"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.parse_gdb_maintenance_info_sections`
+
+```python
+parse_gdb_maintenance_info_sections() → Generator[__main__.Section, NoneType, NoneType]
+```
+
+Get the memory mapping from GDB's command `maintenance info sections` (limited info). In some cases (i.e. coredumps), the memory info collected by `info proc sections` is insufficient.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.parse_info_mem"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.parse_info_mem`
+
+```python
+parse_info_mem()
+```
+
+Get the memory mapping from GDB's command `info mem`. This can be provided by certain gdbserver implementations.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.parse_monitor_info_mem"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.parse_monitor_info_mem`
+
+```python
+parse_monitor_info_mem() → Generator[__main__.Section, NoneType, NoneType]
+```
+
+Get the memory mapping from GDB's command `monitor info mem` This can raise an exception, which the memory manager takes to mean that this method does not work to get a map.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.parse_procfs_maps"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefMemoryManager.parse_procfs_maps`
+
+```python
+parse_procfs_maps() → Generator[__main__.Section, NoneType, NoneType]
+```
+
+Get the memory mapping from procfs.
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GefMemoryManager.read"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GefMemoryManager.read`
@@ -6821,7 +7949,7 @@ Return a `length` long byte array with the copy of the process memory at `addr`.
 ## <kbd>function</kbd> `GefMemoryManager.read_ascii_string`
 
 ```python
-read_ascii_string(address: int) → Optional[str]
+read_ascii_string(address: int) → str | None
 ```
 
 Read an ASCII string from memory
@@ -6836,7 +7964,7 @@ Read an ASCII string from memory
 read_cstring(
     address: int,
     max_length: int = 50,
-    encoding: Optional[str] = None
+    encoding: str | None = None
 ) → str
 ```
 
@@ -6875,7 +8003,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `GefMemoryManager.write`
 
 ```python
-write(address: int, buffer: ByteString, length: int = 16) → None
+write(address: int, buffer: ByteString, length: int | None = None) → None
 ```
 
 Write `buffer` at address `address`.
@@ -6926,12 +8054,7 @@ Class for managing remote sessions with GEF. It will create a temporary environm
 ## <kbd>function</kbd> `GefRemoteSessionManager.__init__`
 
 ```python
-__init__(
-    host: str,
-    port: int,
-    pid: int = -1,
-    qemu: Optional[pathlib.Path] = None
-) → None
+__init__(conn: gdb.RemoteTargetConnection) → None
 ```
 
 
@@ -6983,6 +8106,14 @@ Local path to the file being debugged.
 
 ---
 
+#### <kbd>property</kbd> GefRemoteSessionManager.mode
+
+
+
+
+
+---
+
 #### <kbd>property</kbd> GefRemoteSessionManager.original_canary
 
 Return a tuple of the initial canary address and value, read from the auxiliary vector.
@@ -7025,6 +8156,30 @@ Return the PID of the target process.
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.attach_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefRemoteSessionManager.attach_remote`
+
+```python
+attach_remote(session: 'GefRemoteSessionManager') → None
+```
+
+Enter the REMOTE state with a connected and set up `session`.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.begin_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefRemoteSessionManager.begin_remote`
+
+```python
+begin_remote() → None
+```
+
+Enter the CONNECTING state: `is_remote_debug()` becomes true while the session is set up.
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.close"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GefRemoteSessionManager.close`
@@ -7039,43 +8194,15 @@ close() → None
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.connect"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.end_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `GefRemoteSessionManager.connect`
-
-```python
-connect(pid: int) → bool
-```
-
-Connect to remote target. If in extended mode, also attach to the given PID.
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.in_qemu_user"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `GefRemoteSessionManager.in_qemu_user`
+## <kbd>function</kbd> `GefRemoteSessionManager.end_remote`
 
 ```python
-in_qemu_user() → bool
+end_remote(session: 'GefRemoteSessionManager | None' = None) → None
 ```
 
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.remote_objfile_event_handler"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `GefRemoteSessionManager.remote_objfile_event_handler`
-
-```python
-remote_objfile_event_handler(evt: 'gdb.NewObjFileEvent') → None
-```
-
-
-
-
+Return to the LOCAL state, releasing the current remote session, or `session` if it never got attached (i.e. a failed connection attempt).
 
 ---
 
@@ -7104,18 +8231,6 @@ setup() → bool
 
 
 
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=GefRemoteSessionManager.sync"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `GefRemoteSessionManager.sync`
-
-```python
-sync(src: str, dst: Optional[str] = None) → bool
-```
-
-Copy the `src` into the temporary chroot. If `dst` is provided, that path will be used instead of `src`.
 
 
 ---
@@ -7323,6 +8438,42 @@ Returns the path to the process's root directory.
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GefSessionManager.attach_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSessionManager.attach_remote`
+
+```python
+attach_remote(session: 'GefRemoteSessionManager') → None
+```
+
+Enter the REMOTE state with a connected and set up `session`.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSessionManager.begin_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSessionManager.begin_remote`
+
+```python
+begin_remote() → None
+```
+
+Enter the CONNECTING state: `is_remote_debug()` becomes true while the session is set up.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSessionManager.end_remote"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSessionManager.end_remote`
+
+```python
+end_remote(session: 'GefRemoteSessionManager | None' = None) → None
+```
+
+Return to the LOCAL state, releasing the current remote session, or `session` if it never got attached (i.e. a failed connection attempt).
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GefSessionManager.reset_caches"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GefSessionManager.reset_caches`
@@ -7383,14 +8534,70 @@ Basic class for storing gef settings as objects
 ```python
 __init__(
     value: Any,
-    cls: Optional[type] = None,
-    description: Optional[str] = None,
-    hooks: Optional[Dict[str, Callable]] = None
+    cls: type | None = None,
+    description: str | None = None,
+    hooks: dict[str, list[Callable]] | None = None
 ) → None
 ```
 
 
 
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSetting.add_hook"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSetting.add_hook`
+
+```python
+add_hook(access: str, funcs: list[typing.Callable])
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSetting.create_folder_tree"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSetting.create_folder_tree`
+
+```python
+create_folder_tree(value: pathlib.Path)
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSetting.must_exist"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSetting.must_exist`
+
+```python
+must_exist(value: pathlib.Path)
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GefSetting.no_spaces"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GefSetting.no_spaces`
+
+```python
+no_spaces(value: pathlib.Path)
+```
 
 
 
@@ -7455,10 +8662,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -7473,17 +8682,19 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
 ---
 
 <a href="https://cs.github.com/hugsy/gef?q=GefThemeCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-comfortable
+
 ## <kbd>function</kbd> `GefThemeCommand.do_invoke`
 
 ```python
-do_invoke(args: List[str]) → None
+do_invoke(args: list[str]) → None
 ```
 
 
@@ -7500,6 +8711,8 @@ do_invoke(args: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -7512,6 +8725,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -7744,7 +8959,7 @@ canary_address() → int
 ## <kbd>function</kbd> `GenericArchitecture.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -7758,7 +8973,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `GenericArchitecture.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -7770,7 +8985,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `GenericArchitecture.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -7784,7 +8999,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `GenericArchitecture.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -7882,7 +9097,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `GenericArchitecture.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -7923,10 +9138,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -7941,6 +9158,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -7951,7 +9170,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GenericCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -7968,6 +9187,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -7980,6 +9201,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -8068,7 +9291,7 @@ __init__() → None
 ## <kbd>function</kbd> `GenericFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -8235,7 +9458,7 @@ __init__(addr: str) → None
 ## <kbd>function</kbd> `GlibcArena.bin`
 
 ```python
-bin(i: int) → Tuple[int, int]
+bin(i: int) → tuple[int, int]
 ```
 
 
@@ -8263,7 +9486,7 @@ bin_at(i) → int
 ## <kbd>function</kbd> `GlibcArena.fastbin`
 
 ```python
-fastbin(i: int) → Optional[ForwardRef('GlibcFastChunk')]
+fastbin(i: int) → GlibcFastChunk | None
 ```
 
 Return head chunk in fastbinsY[i].
@@ -8287,7 +9510,7 @@ Find the corresponding heap for a given pointer (int). See https://github.com/bm
 ## <kbd>function</kbd> `GlibcArena.get_heap_info_list`
 
 ```python
-get_heap_info_list() → Optional[List[__main__.GlibcHeapInfo]]
+get_heap_info_list() → list[__main__.GlibcHeapInfo] | None
 ```
 
 
@@ -8296,12 +9519,24 @@ get_heap_info_list() → Optional[List[__main__.GlibcHeapInfo]]
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GlibcArena.has_fastbins"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcArena.has_fastbins`
+
+```python
+has_fastbins() → bool
+```
+
+Fastbins were removed in glibc 2.43, see https://sourceware.org/git/?p=glibc.git;a=commit;h=bb5a4f5295ced26532939703867c35f2ce8c149b
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GlibcArena.heap_addr"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GlibcArena.heap_addr`
 
 ```python
-heap_addr(allow_unaligned: bool = False) → Optional[int]
+heap_addr(allow_unaligned: bool = False) → int | None
 ```
 
 
@@ -8605,6 +9840,20 @@ reset()
 
 
 
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcChunk.resolve_type"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcChunk.resolve_type`
+
+```python
+resolve_type() → str
+```
+
+
+
+
+
 
 ---
 
@@ -8864,6 +10113,20 @@ reset()
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GlibcFastChunk.resolve_type"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcFastChunk.resolve_type`
+
+```python
+resolve_type() → str
+```
+
+
+
+
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GlibcFastChunk.reveal_ptr"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GlibcFastChunk.reveal_ptr`
@@ -8910,10 +10173,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -8928,6 +10193,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -8938,7 +10205,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapArenaCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -8955,6 +10222,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -8967,6 +10236,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9030,6 +10301,57 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `GlibcHeapArenaSummary`
+
+
+
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapArenaSummary.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapArenaSummary.__init__`
+
+```python
+__init__(resolve_type=False) → None
+```
+
+
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapArenaSummary.print"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapArenaSummary.print`
+
+```python
+print() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapArenaSummary.process_chunk"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapArenaSummary.process_chunk`
+
+```python
+process_chunk(chunk: __main__.GlibcChunk) → None
+```
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `GlibcHeapBinsCommand`
 Display information on the bins on an arena (default: main_arena). See https://github.com/sploitfun/lsploits/blob/master/glibc/malloc/malloc.c#L1123.
 
@@ -9063,10 +10385,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9081,6 +10405,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9091,7 +10417,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapBinsCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -9108,6 +10434,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -9120,6 +10448,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9230,10 +10560,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9248,6 +10580,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9258,7 +10592,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapChunkCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -9275,6 +10609,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -9287,6 +10623,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9350,6 +10688,43 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `GlibcHeapChunkSummary`
+
+
+
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapChunkSummary.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapChunkSummary.__init__`
+
+```python
+__init__(desc='')
+```
+
+
+
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapChunkSummary.process_chunk"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapChunkSummary.process_chunk`
+
+```python
+process_chunk(chunk: __main__.GlibcChunk) → None
+```
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `GlibcHeapChunksCommand`
 Display all heap chunks for the current arena. As an optional argument the base address of a different arena can be passed
 
@@ -9383,10 +10758,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9401,6 +10778,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9411,7 +10790,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapChunksCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -9427,8 +10806,7 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 ```python
 dump_chunks_arena(
     arena: __main__.GlibcArena,
-    print_arena: bool = False,
-    allow_unaligned: bool = False
+    ctx: __main__.GlibcHeapWalkContext
 ) → None
 ```
 
@@ -9447,7 +10825,7 @@ dump_chunks_heap(
     start: int,
     end: int,
     arena: __main__.GlibcArena,
-    allow_unaligned: bool = False
+    ctx: __main__.GlibcHeapWalkContext
 ) → bool
 ```
 
@@ -9465,6 +10843,8 @@ dump_chunks_heap(
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -9477,6 +10857,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9517,6 +10899,23 @@ post_load() → None
 
 ```python
 pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapChunksCommand.should_process_chunk"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapChunksCommand.should_process_chunk`
+
+```python
+should_process_chunk(
+    chunk: __main__.GlibcChunk,
+    ctx: __main__.GlibcHeapWalkContext
+) → bool
 ```
 
 
@@ -9573,10 +10972,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9591,6 +10992,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9601,7 +11004,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -9618,6 +11021,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -9630,6 +11035,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9726,10 +11133,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9744,6 +11153,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9754,7 +11165,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapFastbinsYCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -9771,6 +11182,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -9783,6 +11196,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -9854,7 +11269,7 @@ Glibc heap_info struct
 ## <kbd>function</kbd> `GlibcHeapInfo.__init__`
 
 ```python
-__init__(addr: Union[str, int]) → None
+__init__(addr: str | int) → None
 ```
 
 
@@ -9968,10 +11383,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -9986,6 +11403,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -9996,7 +11415,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapLargeBinsCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -10013,6 +11432,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -10025,6 +11446,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -10121,10 +11544,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -10139,6 +11564,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -10149,7 +11576,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapSetArenaCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -10166,6 +11593,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -10178,6 +11607,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -10274,10 +11705,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -10292,6 +11725,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -10302,7 +11737,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapSmallBinsCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -10319,6 +11754,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -10331,6 +11768,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -10427,13 +11866,27 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
 
+
+
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapTcachebinsCommand.check_chunk_is_tcache"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapTcachebinsCommand.check_chunk_is_tcache`
+
+```python
+check_chunk_is_tcache(tcache_chunk: __main__.GlibcChunk) → bool
+```
+
+Check min chunk size and the first TCACHE_MAX_BINS bytes to be all <= TCACHE_MAX_BINS
 
 ---
 
@@ -10442,10 +11895,10 @@ add_setting(
 ## <kbd>function</kbd> `GlibcHeapTcachebinsCommand.check_thread_ids`
 
 ```python
-check_thread_ids(tids: List[int]) → List[int]
+check_thread_ids(tids: list[int]) → list[int]
 ```
 
-Check the validity, dedup, and return all valid tids.
+Return the subset of tids that are currently valid.
 
 ---
 
@@ -10457,6 +11910,8 @@ Check the validity, dedup, and return all valid tids.
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -10467,7 +11922,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapTcachebinsCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -10496,8 +11951,22 @@ Return the location of the current thread's tcache.
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapTcachebinsCommand.get_tcache_size"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapTcachebinsCommand.get_tcache_size`
+
+```python
+get_tcache_size(wide_slots: bool, nbins: int) → int
+```
+
+Get the tcache size
 
 ---
 
@@ -10508,6 +11977,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -10564,10 +12035,22 @@ pre_load() → None
 tcachebin(
     tcache_base: int,
     i: int
-) → Tuple[Optional[__main__.GlibcTcacheChunk], int]
+) → tuple[__main__.GlibcTcacheChunk | None, int]
 ```
 
 Return the head chunk in tcache[i] and the number of chunks in the bin.
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapTcachebinsCommand.update_tcache_attributes"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapTcachebinsCommand.update_tcache_attributes`
+
+```python
+update_tcache_attributes(tcache_chunk: __main__.GlibcChunk)
+```
+
+Update the max bin size and count size if they are not already set using the tcache chunk size to infer the glibc version range
 
 ---
 
@@ -10619,10 +12102,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -10637,6 +12122,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -10647,7 +12134,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `GlibcHeapUnsortedBinsCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -10664,6 +12151,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -10676,6 +12165,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -10731,6 +12222,37 @@ pre_load() → None
 ```python
 usage() → None
 ```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `GlibcHeapWalkContext`
+
+
+
+
+<a href="https://cs.github.com/hugsy/gef?q=GlibcHeapWalkContext.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcHeapWalkContext.__init__`
+
+```python
+__init__(
+    print_arena: bool = False,
+    allow_unaligned: bool = False,
+    min_size: int = 0,
+    max_size: int = 0,
+    count: int = -1,
+    resolve_type: bool = False,
+    summary: bool = False
+) → None
+```
+
+
+
 
 
 
@@ -10995,6 +12517,20 @@ reset()
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=GlibcTcacheChunk.resolve_type"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GlibcTcacheChunk.resolve_type`
+
+```python
+resolve_type() → str
+```
+
+
+
+
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=GlibcTcacheChunk.reveal_ptr"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `GlibcTcacheChunk.reveal_ptr`
@@ -11033,7 +12569,7 @@ __init__() → None
 ## <kbd>function</kbd> `GotBaseFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -11047,7 +12583,7 @@ arg_to_long(args: List, index: int, default: int = 0) → int
 ## <kbd>function</kbd> `GotBaseFunction.do_invoke`
 
 ```python
-do_invoke(args: List) → int
+do_invoke(args: list) → int
 ```
 
 
@@ -11104,13 +12640,35 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
 
+
+
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GotCommand.build_line"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GotCommand.build_line`
+
+```python
+build_line(
+    name: str,
+    _path: str,
+    color: str,
+    address_val: int,
+    got_address: int
+) → str
+```
+
+
+
+
 
 ---
 
@@ -11122,17 +12680,19 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=GotCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=GotCommand.wrapper"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `GotCommand.do_invoke`
+## <kbd>function</kbd> `GotCommand.wrapper`
 
 ```python
-do_invoke(argv: List[str]) → None
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -11149,6 +12709,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -11161,6 +12723,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -11201,6 +12765,20 @@ post_load() → None
 
 ```python
 pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=GotCommand.print_got_for"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `GotCommand.print_got_for`
+
+```python
+print_got_for(file: str, realpath: str, argv: list[str]) → None
 ```
 
 
@@ -11261,10 +12839,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -11276,7 +12856,7 @@ add_setting(
 ## <kbd>function</kbd> `HeapAnalysisCommand.clean`
 
 ```python
-clean(_: 'gdb.Event') → None
+clean(_: 'gdb.ExitedEvent') → None
 ```
 
 
@@ -11293,6 +12873,8 @@ clean(_: 'gdb.Event') → None
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -11303,7 +12885,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HeapAnalysisCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -11334,6 +12916,8 @@ dump_tracked_allocations() → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -11346,6 +12930,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -11448,7 +13034,7 @@ __init__() → None
 ## <kbd>function</kbd> `HeapBaseFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -11462,7 +13048,7 @@ arg_to_long(args: List, index: int, default: int = 0) → int
 ## <kbd>function</kbd> `HeapBaseFunction.do_invoke`
 
 ```python
-do_invoke(args: List) → int
+do_invoke(args: list[str]) → int
 ```
 
 
@@ -11519,10 +13105,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -11537,6 +13125,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -11547,7 +13137,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HexdumpByteCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -11564,6 +13154,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -11576,6 +13168,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -11672,10 +13266,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -11690,6 +13286,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -11700,7 +13298,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HexdumpCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -11717,6 +13315,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -11729,6 +13329,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -11825,10 +13427,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -11843,6 +13447,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -11853,7 +13459,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HexdumpDwordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -11870,6 +13476,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -11882,6 +13490,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -11978,10 +13588,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -11996,6 +13608,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12006,7 +13620,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HexdumpQwordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -12023,6 +13637,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12035,6 +13651,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12131,10 +13749,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12149,6 +13769,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12159,7 +13781,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HexdumpWordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -12176,6 +13798,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12188,6 +13812,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12284,10 +13910,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12302,6 +13930,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12312,7 +13942,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HighlightAddCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -12329,6 +13959,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12341,6 +13973,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12437,10 +14071,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12455,6 +14091,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12465,7 +14103,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HighlightClearCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -12482,6 +14120,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12494,6 +14134,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12590,10 +14232,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12608,6 +14252,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12618,7 +14264,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HighlightCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -12635,6 +14281,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12647,6 +14295,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12743,10 +14393,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12761,6 +14413,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12771,7 +14425,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HighlightListCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -12788,6 +14442,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12800,6 +14456,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -12910,10 +14568,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -12928,6 +14588,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -12938,7 +14600,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `HighlightRemoveCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -12955,6 +14617,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -12967,6 +14631,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -13030,6 +14696,17 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `InitializationError`
+
+
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `Instruction`
 GEF representation of a CPU instruction.
 
@@ -13042,7 +14719,7 @@ __init__(
     address: int,
     location: str,
     mnemo: str,
-    operands: List[str],
+    operands: list[str],
     opcodes: bytes
 ) → None
 ```
@@ -13070,6 +14747,20 @@ is_valid() → bool
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=Instruction.next"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `Instruction.next`
+
+```python
+next() → Instruction
+```
+
+
+
+
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=Instruction.size"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `Instruction.size`
@@ -13077,6 +14768,27 @@ is_valid() → bool
 ```python
 size() → int
 ```
+
+
+
+
+
+
+---
+
+## <kbd>class</kbd> `JustSilentStopBreakpoint`
+When hit, this temporary breakpoint stop the execution.
+
+<a href="https://cs.github.com/hugsy/gef?q=JustSilentStopBreakpoint.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `JustSilentStopBreakpoint.__init__`
+
+```python
+__init__(loc: str) → None
+```
+
+
+
 
 
 
@@ -13162,7 +14874,7 @@ canary_address() → int
 ## <kbd>function</kbd> `MIPS.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -13176,7 +14888,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `MIPS.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -13188,7 +14900,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `MIPS.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -13202,7 +14914,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `MIPS.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -13300,7 +15012,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `MIPS.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -13385,7 +15097,7 @@ canary_address() → int
 ## <kbd>function</kbd> `MIPS64.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -13399,7 +15111,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `MIPS64.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -13411,7 +15123,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `MIPS64.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -13425,7 +15137,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `MIPS64.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -13523,7 +15235,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `MIPS64.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 
@@ -13566,10 +15278,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -13584,6 +15298,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -13594,7 +15310,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `MemoryCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -13611,6 +15327,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -13623,6 +15341,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -13719,10 +15439,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -13737,6 +15459,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -13747,7 +15471,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `MemoryUnwatchCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -13764,6 +15488,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -13776,6 +15502,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -13872,10 +15600,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -13890,6 +15620,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -13900,7 +15632,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `MemoryWatchCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -13917,6 +15649,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -13929,6 +15663,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14025,10 +15761,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14043,6 +15781,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14053,7 +15793,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `MemoryWatchListCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -14070,6 +15810,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14082,6 +15824,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14178,10 +15922,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14196,6 +15942,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14206,7 +15954,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `MemoryWatchResetCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -14223,6 +15971,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14235,6 +15985,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14366,10 +16118,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14384,6 +16138,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14394,7 +16150,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `NamedBreakpointCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -14411,6 +16167,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14423,6 +16181,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14519,10 +16279,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14537,6 +16299,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14547,7 +16311,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `NopCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -14564,6 +16328,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14576,6 +16342,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14639,6 +16407,17 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `ObsoleteException`
+
+
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `PCustomCommand`
 Dump user defined structure. This command attempts to reproduce WinDBG awesome `dt` command for GDB and allows to apply structures (from symbols or custom) directly to an address. Custom structures can be defined in pure Python using ctypes, and should be stored in a specific directory, whose path must be stored in the `pcustom.struct_path` configuration setting.
 
@@ -14672,10 +16451,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14690,6 +16471,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14700,7 +16483,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PCustomCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -14714,7 +16497,7 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 ## <kbd>function</kbd> `PCustomCommand.explode_type`
 
 ```python
-explode_type(arg: str) → Tuple[str, str]
+explode_type(arg: str) → tuple[str, str]
 ```
 
 
@@ -14731,6 +16514,8 @@ explode_type(arg: str) → Tuple[str, str]
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14743,6 +16528,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -14839,10 +16626,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -14857,6 +16646,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -14867,7 +16658,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PCustomEditCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -14881,7 +16672,7 @@ do_invoke(argv: List[str]) → None
 ## <kbd>function</kbd> `PCustomEditCommand.explode_type`
 
 ```python
-explode_type(arg: str) → Tuple[str, str]
+explode_type(arg: str) → tuple[str, str]
 ```
 
 
@@ -14898,6 +16689,8 @@ explode_type(arg: str) → Tuple[str, str]
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -14910,6 +16703,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15006,10 +16801,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15024,6 +16821,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15034,7 +16833,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PCustomListCommand.do_invoke`
 
 ```python
-do_invoke(_: List) → None
+do_invoke(_: list[str]) → None
 ```
 
 Dump the list of all the structures and their respective.
@@ -15046,7 +16845,7 @@ Dump the list of all the structures and their respective.
 ## <kbd>function</kbd> `PCustomListCommand.explode_type`
 
 ```python
-explode_type(arg: str) → Tuple[str, str]
+explode_type(arg: str) → tuple[str, str]
 ```
 
 
@@ -15063,6 +16862,8 @@ explode_type(arg: str) → Tuple[str, str]
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15075,6 +16876,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15171,10 +16974,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15189,6 +16994,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15199,7 +17006,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PCustomShowCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -15213,7 +17020,7 @@ do_invoke(argv: List[str]) → None
 ## <kbd>function</kbd> `PCustomShowCommand.explode_type`
 
 ```python
-explode_type(arg: str) → Tuple[str, str]
+explode_type(arg: str) → tuple[str, str]
 ```
 
 
@@ -15230,6 +17037,8 @@ explode_type(arg: str) → Tuple[str, str]
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15242,6 +17051,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15305,6 +17116,27 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `ParserExit`
+Raised when a `GefArgumentParser` would have terminated the process.
+
+<a href="https://cs.github.com/hugsy/gef?q=ParserExit.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `ParserExit.__init__`
+
+```python
+__init__(status: int = 0) → None
+```
+
+
+
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `PatchByteCommand`
 Write specified BYTE to the specified address.
 
@@ -15338,10 +17170,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15356,6 +17190,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15366,7 +17202,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchByteCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -15383,6 +17219,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15395,6 +17233,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15491,10 +17331,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15509,6 +17351,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15519,7 +17363,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -15536,6 +17380,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15548,6 +17394,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15644,10 +17492,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15662,6 +17512,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15672,7 +17524,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchDwordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -15689,6 +17541,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15701,6 +17555,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15797,10 +17653,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15815,6 +17673,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15825,7 +17685,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchQwordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -15842,6 +17702,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -15854,6 +17716,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -15950,10 +17814,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -15968,6 +17834,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -15978,7 +17846,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchStringCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -15995,6 +17863,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16007,6 +17877,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16103,10 +17975,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16121,6 +17995,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16131,7 +18007,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatchWordCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -16148,6 +18024,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16160,6 +18038,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16256,10 +18136,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16274,6 +18156,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16284,7 +18168,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatternCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -16301,6 +18185,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16313,6 +18199,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16409,10 +18297,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16427,6 +18317,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16437,7 +18329,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatternCreateCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -16454,6 +18346,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16466,6 +18360,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16562,10 +18458,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16580,6 +18478,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16590,7 +18490,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PatternSearchCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -16607,6 +18507,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16619,6 +18521,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16761,10 +18665,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16779,6 +18685,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16789,7 +18697,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieAttachCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -16806,6 +18714,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16818,6 +18728,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -16914,10 +18826,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -16932,6 +18846,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -16942,7 +18858,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieBreakpointCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -16959,6 +18875,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -16971,6 +18889,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17081,10 +19001,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -17099,6 +19021,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -17109,7 +19033,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -17126,6 +19050,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -17138,6 +19064,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17234,10 +19162,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -17252,6 +19182,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -17262,7 +19194,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieDeleteCommand.delete_bp`
 
 ```python
-delete_bp(breakpoints: List[__main__.PieVirtualBreakpoint]) → None
+delete_bp(breakpoints: list[__main__.PieVirtualBreakpoint]) → None
 ```
 
 
@@ -17276,7 +19208,7 @@ delete_bp(breakpoints: List[__main__.PieVirtualBreakpoint]) → None
 ## <kbd>function</kbd> `PieDeleteCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -17293,6 +19225,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -17305,6 +19239,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17401,10 +19337,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -17419,6 +19357,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -17429,7 +19369,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieInfoCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -17446,6 +19386,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -17458,6 +19400,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17554,10 +19498,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -17572,6 +19518,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -17582,7 +19530,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieRemoteCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -17599,6 +19547,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -17611,6 +19561,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17707,10 +19659,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -17725,6 +19679,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -17735,7 +19691,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PieRunCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -17752,6 +19708,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -17764,6 +19722,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -17908,6 +19868,14 @@ instantiate(base: int) → None
 
 ---
 
+#### <kbd>property</kbd> PowerPC.ptrsize
+
+
+
+
+
+---
+
 #### <kbd>property</kbd> PowerPC.registers
 
 
@@ -17945,7 +19913,7 @@ canary_address() → int
 ## <kbd>function</kbd> `PowerPC.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -17959,7 +19927,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `PowerPC.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -17971,7 +19939,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `PowerPC.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -17985,7 +19953,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `PowerPC.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -18083,7 +20051,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `PowerPC.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -18116,6 +20084,14 @@ If implemented by a child `Architecture`, this function dictates if the current 
 ---
 
 #### <kbd>property</kbd> PowerPC64.pc
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> PowerPC64.ptrsize
 
 
 
@@ -18160,7 +20136,7 @@ canary_address() → int
 ## <kbd>function</kbd> `PowerPC64.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -18174,7 +20150,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `PowerPC64.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -18186,7 +20162,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `PowerPC64.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -18200,7 +20176,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `PowerPC64.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -18298,7 +20274,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `PowerPC64.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -18347,10 +20323,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -18365,6 +20343,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -18375,7 +20355,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `PrintFormatCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -18392,6 +20372,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -18404,6 +20386,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -18500,10 +20484,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -18518,6 +20504,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -18528,7 +20516,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ProcessListingCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -18542,7 +20530,7 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 ## <kbd>function</kbd> `ProcessListingCommand.get_processes`
 
 ```python
-get_processes() → Generator[Dict[str, str], NoneType, NoneType]
+get_processes() → Generator[dict[str, str], NoneType, NoneType]
 ```
 
 
@@ -18559,6 +20547,8 @@ get_processes() → Generator[Dict[str, str], NoneType, NoneType]
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -18571,6 +20561,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -18667,10 +20659,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -18685,6 +20679,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -18695,7 +20691,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ProcessStatusCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -18709,7 +20705,7 @@ do_invoke(argv: List[str]) → None
 ## <kbd>function</kbd> `ProcessStatusCommand.get_children_pids`
 
 ```python
-get_children_pids(pid: int) → List[int]
+get_children_pids(pid: int) → list[int]
 ```
 
 
@@ -18754,6 +20750,8 @@ get_process_path_of(pid: int) → str
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -18764,7 +20762,7 @@ get_setting(name: str) → Any
 ## <kbd>function</kbd> `ProcessStatusCommand.get_state_of`
 
 ```python
-get_state_of(pid: int) → Dict[str, str]
+get_state_of(pid: int) → dict[str, str]
 ```
 
 
@@ -18780,6 +20778,8 @@ get_state_of(pid: int) → Dict[str, str]
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -18805,7 +20805,7 @@ invoke(args: str, from_tty: bool) → None
 ## <kbd>function</kbd> `ProcessStatusCommand.list_sockets`
 
 ```python
-list_sockets(pid: int) → List[int]
+list_sockets(pid: int) → list[int]
 ```
 
 
@@ -18819,7 +20819,7 @@ list_sockets(pid: int) → List[int]
 ## <kbd>function</kbd> `ProcessStatusCommand.parse_ip_port`
 
 ```python
-parse_ip_port(addr: str) → Tuple[str, int]
+parse_ip_port(addr: str) → tuple[str, int]
 ```
 
 
@@ -19026,7 +21026,7 @@ canary_address() → int
 ## <kbd>function</kbd> `RISCV.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -19040,7 +21040,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `RISCV.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -19052,7 +21052,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `RISCV.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -19066,7 +21066,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `RISCV.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -19164,7 +21164,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `RISCV.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -19182,7 +21182,7 @@ If implemented by a child `Architecture`, this function dictates if the current 
 ## <kbd>function</kbd> `RedirectOutputContext.__init__`
 
 ```python
-__init__(to: str = '/dev/null') → None
+__init__(to_file: str = '/dev/null') → None
 ```
 
 
@@ -19196,7 +21196,9 @@ __init__(to: str = '/dev/null') → None
 ---
 
 ## <kbd>class</kbd> `RemoteCommand`
-GDB `target remote` command on steroids. This command will use the remote procfs to create a local copy of the execution environment, including the target binary and its libraries in the local temporary directory (the value by default is in `gef.config.tempdir`). Additionally, it will fetch all the /proc/PID/maps and loads all its information. If procfs is not available remotely, the command will likely fail. You can however still use the limited command provided by GDB `target remote`.
+Connect to a remote target. This is a thin wrapper around GDB `target remote` (or `target extended-remote` followed by `attach` when `--pid` is given): GEF sets up the remote session through the `target remote` hooks.
+
+**Important:** As of 2027.01, the `gef-remote` is deprecated in favor of the native command `target remote` command. As it will be removed in a future release, do not rely on it.
 
 <a href="https://cs.github.com/hugsy/gef?q=RemoteCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
@@ -19228,10 +21230,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -19246,6 +21250,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -19256,7 +21262,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `RemoteCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -19273,6 +21279,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -19285,6 +21293,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -19381,10 +21391,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -19399,6 +21411,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -19409,7 +21423,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ResetCacheCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -19426,6 +21440,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -19438,6 +21454,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -19503,7 +21521,7 @@ usage() → None
 
 ## <kbd>class</kbd> `SPARC`
 Refs:
-- https://math-atlas.sourceforge.net/devel/assembly/SunUS_isa.pdf
+- https://www.cse.scu.edu/~atkinson/teaching/sp05/259/sparc.pdf
 
 
 ---
@@ -19577,7 +21595,7 @@ canary_address() → int
 ## <kbd>function</kbd> `SPARC.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -19591,7 +21609,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `SPARC.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -19603,7 +21621,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `SPARC.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -19617,7 +21635,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `SPARC.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -19715,7 +21733,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `SPARC.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -19800,7 +21818,7 @@ canary_address() → int
 ## <kbd>function</kbd> `SPARC64.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -19814,7 +21832,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `SPARC64.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -19826,7 +21844,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `SPARC64.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -19840,7 +21858,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `SPARC64.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -19938,7 +21956,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `SPARC64.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -19979,10 +21997,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -19997,6 +22017,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -20007,7 +22029,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `ScanSectionCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -20024,6 +22046,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -20036,6 +22060,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -20132,10 +22158,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -20150,6 +22178,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -20160,7 +22190,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `SearchPatternCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -20177,6 +22207,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -20189,6 +22221,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -20242,7 +22276,7 @@ pre_load() → None
 ## <kbd>function</kbd> `SearchPatternCommand.print_loc`
 
 ```python
-print_loc(loc: Tuple[int, int, str]) → None
+print_loc(loc: tuple[int, int, str]) → None
 ```
 
 
@@ -20274,7 +22308,7 @@ search_binpattern_by_address(
     binpattern: bytes,
     start_address: int,
     end_address: int
-) → List[Tuple[int, int, Optional[str]]]
+) → list[tuple[int, int, str]]
 ```
 
 Search a binary pattern within a range defined by arguments.
@@ -20302,7 +22336,7 @@ search_pattern_by_address(
     pattern: str,
     start_address: int,
     end_address: int
-) → List[Tuple[int, int, Optional[str]]]
+) → list[tuple[int, int, str]]
 ```
 
 Search a pattern within a range defined by arguments.
@@ -20360,6 +22394,20 @@ __init__(**kwargs: Any) → None
 
 ---
 
+<a href="https://cs.github.com/hugsy/gef?q=Section.contains"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `Section.contains`
+
+```python
+contains(addr: int) → bool
+```
+
+
+
+
+
+---
+
 <a href="https://cs.github.com/hugsy/gef?q=Section.is_executable"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
 ## <kbd>function</kbd> `Section.is_executable`
@@ -20400,6 +22448,20 @@ is_writable() → bool
 
 
 
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=Section.overlaps"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `Section.overlaps`
+
+```python
+overlaps(other: 'Section') → bool
+```
+
+
+
+
+
 
 ---
 
@@ -20428,7 +22490,7 @@ __init__() → None
 ## <kbd>function</kbd> `SectionBaseFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -20442,7 +22504,7 @@ arg_to_long(args: List, index: int, default: int = 0) → int
 ## <kbd>function</kbd> `SectionBaseFunction.do_invoke`
 
 ```python
-do_invoke(args: List) → int
+do_invoke(args: list) → int
 ```
 
 
@@ -20476,7 +22538,7 @@ invoke(*args: Any) → int
 ## <kbd>function</kbd> `Shdr.__init__`
 
 ```python
-__init__(elf: Optional[__main__.Elf], off: int) → None
+__init__(elf: __main__.Elf | None, off: int) → None
 ```
 
 
@@ -20489,12 +22551,12 @@ __init__(elf: Optional[__main__.Elf], off: int) → None
 
 ---
 
-## <kbd>class</kbd> `ShellcodeCommand`
-ShellcodeCommand uses @JonathanSalwan simple-yet-awesome shellcode API to download shellcodes.
+## <kbd>class</kbd> `SkipiCommand`
+Skip N instruction(s) execution
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.__init__`
+## <kbd>function</kbd> `SkipiCommand.__init__`
 
 ```python
 __init__() → None
@@ -20507,7 +22569,7 @@ __init__() → None
 
 ---
 
-#### <kbd>property</kbd> ShellcodeCommand.settings
+#### <kbd>property</kbd> SkipiCommand.settings
 
 Return the list of settings for this command.
 
@@ -20515,42 +22577,46 @@ Return the list of settings for this command.
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.add_setting`
+## <kbd>function</kbd> `SkipiCommand.add_setting`
 
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.del_setting`
+## <kbd>function</kbd> `SkipiCommand.del_setting`
 
 ```python
 del_setting(name: str) → None
 ```
+
+
 
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.wrapper"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.do_invoke`
+## <kbd>function</kbd> `SkipiCommand.wrapper`
 
 ```python
-do_invoke(_: List[str]) → None
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -20559,35 +22625,39 @@ do_invoke(_: List[str]) → None
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.get_setting`
+## <kbd>function</kbd> `SkipiCommand.get_setting`
 
 ```python
 get_setting(name: str) → Any
 ```
+
+
 
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.has_setting`
+## <kbd>function</kbd> `SkipiCommand.has_setting`
 
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.invoke`
+## <kbd>function</kbd> `SkipiCommand.invoke`
 
 ```python
 invoke(args: str, from_tty: bool) → None
@@ -20599,9 +22669,9 @@ invoke(args: str, from_tty: bool) → None
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.post_load`
+## <kbd>function</kbd> `SkipiCommand.post_load`
 
 ```python
 post_load() → None
@@ -20613,9 +22683,9 @@ post_load() → None
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.pre_load`
+## <kbd>function</kbd> `SkipiCommand.pre_load`
 
 ```python
 pre_load() → None
@@ -20627,343 +22697,9 @@ pre_load() → None
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=SkipiCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `ShellcodeCommand.usage`
-
-```python
-usage() → None
-```
-
-
-
-
-
-
----
-
-## <kbd>class</kbd> `ShellcodeGetCommand`
-Download shellcode from shell-storm's shellcode database.
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.__init__`
-
-```python
-__init__(*args: Any, **kwargs: Any) → None
-```
-
-
-
-
-
-
----
-
-#### <kbd>property</kbd> ShellcodeGetCommand.settings
-
-Return the list of settings for this command.
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.add_setting`
-
-```python
-add_setting(
-    name: str,
-    value: Tuple[Any, type, str],
-    description: str = ''
-) → None
-```
-
-`add_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name] = value` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.del_setting`
-
-```python
-del_setting(name: str) → None
-```
-
-`del_setting` is **DEPRECATED** and will be removed in the future.
- Use `del self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.do_invoke`
-
-```python
-do_invoke(argv: List[str]) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.get_setting`
-
-```python
-get_setting(name: str) → Any
-```
-
-`get_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.get_shellcode"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.get_shellcode`
-
-```python
-get_shellcode(sid: int) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.has_setting`
-
-```python
-has_setting(name: str) → bool
-```
-
-`has_setting` is **DEPRECATED** and will be removed in the future.
- Use `setting_name in self` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.invoke`
-
-```python
-invoke(args: str, from_tty: bool) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.post_load`
-
-```python
-post_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.pre_load`
-
-```python
-pre_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeGetCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeGetCommand.usage`
-
-```python
-usage() → None
-```
-
-
-
-
-
-
----
-
-## <kbd>class</kbd> `ShellcodeSearchCommand`
-Search pattern in shell-storm's shellcode database.
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.__init__`
-
-```python
-__init__(*args: Any, **kwargs: Any) → None
-```
-
-
-
-
-
-
----
-
-#### <kbd>property</kbd> ShellcodeSearchCommand.settings
-
-Return the list of settings for this command.
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.add_setting`
-
-```python
-add_setting(
-    name: str,
-    value: Tuple[Any, type, str],
-    description: str = ''
-) → None
-```
-
-`add_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name] = value` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.del_setting`
-
-```python
-del_setting(name: str) → None
-```
-
-`del_setting` is **DEPRECATED** and will be removed in the future.
- Use `del self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.do_invoke`
-
-```python
-do_invoke(argv: List[str]) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.get_setting`
-
-```python
-get_setting(name: str) → Any
-```
-
-`get_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.has_setting`
-
-```python
-has_setting(name: str) → bool
-```
-
-`has_setting` is **DEPRECATED** and will be removed in the future.
- Use `setting_name in self` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.invoke`
-
-```python
-invoke(args: str, from_tty: bool) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.post_load`
-
-```python
-post_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.pre_load`
-
-```python
-pre_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.search_shellcode"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.search_shellcode`
-
-```python
-search_shellcode(search_options: List) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=ShellcodeSearchCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `ShellcodeSearchCommand.usage`
+## <kbd>function</kbd> `SkipiCommand.usage`
 
 ```python
 usage() → None
@@ -21009,10 +22745,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -21027,6 +22765,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -21037,7 +22777,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `SmartEvalCommand.distance`
 
 ```python
-distance(args: Tuple[str, str]) → None
+distance(args: list[str]) → None
 ```
 
 
@@ -21051,7 +22791,7 @@ distance(args: Tuple[str, str]) → None
 ## <kbd>function</kbd> `SmartEvalCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -21065,7 +22805,7 @@ do_invoke(argv: List[str]) → None
 ## <kbd>function</kbd> `SmartEvalCommand.evaluate`
 
 ```python
-evaluate(expr: List[str]) → None
+evaluate(expr: list[str]) → None
 ```
 
 
@@ -21082,6 +22822,8 @@ evaluate(expr: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -21094,6 +22836,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -21157,159 +22901,6 @@ usage() → None
 
 ---
 
-## <kbd>class</kbd> `SolveKernelSymbolCommand`
-Solve kernel symbols from kallsyms table.
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.__init__`
-
-```python
-__init__(*args: Any, **kwargs: Any) → None
-```
-
-
-
-
-
-
----
-
-#### <kbd>property</kbd> SolveKernelSymbolCommand.settings
-
-Return the list of settings for this command.
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.add_setting`
-
-```python
-add_setting(
-    name: str,
-    value: Tuple[Any, type, str],
-    description: str = ''
-) → None
-```
-
-`add_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name] = value` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.del_setting`
-
-```python
-del_setting(name: str) → None
-```
-
-`del_setting` is **DEPRECATED** and will be removed in the future.
- Use `del self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.wrapper"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.wrapper`
-
-```python
-wrapper(*args: Any, **kwargs: Any) → Callable
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.get_setting`
-
-```python
-get_setting(name: str) → Any
-```
-
-`get_setting` is **DEPRECATED** and will be removed in the future.
- Use `self[setting_name]` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.has_setting`
-
-```python
-has_setting(name: str) → bool
-```
-
-`has_setting` is **DEPRECATED** and will be removed in the future.
- Use `setting_name in self` instead
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.invoke`
-
-```python
-invoke(args: str, from_tty: bool) → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.post_load`
-
-```python
-post_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.pre_load`
-
-```python
-pre_load() → None
-```
-
-
-
-
-
----
-
-<a href="https://cs.github.com/hugsy/gef?q=SolveKernelSymbolCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
-
-## <kbd>function</kbd> `SolveKernelSymbolCommand.usage`
-
-```python
-usage() → None
-```
-
-
-
-
-
-
----
-
 ## <kbd>class</kbd> `StackOffsetFunction`
 Return the current stack base address plus an optional offset.
 
@@ -21335,7 +22926,7 @@ __init__() → None
 ## <kbd>function</kbd> `StackOffsetFunction.arg_to_long`
 
 ```python
-arg_to_long(args: List, index: int, default: int = 0) → int
+arg_to_long(args: Any, index: int, default: int = 0) → int
 ```
 
 
@@ -21349,7 +22940,7 @@ arg_to_long(args: List, index: int, default: int = 0) → int
 ## <kbd>function</kbd> `StackOffsetFunction.do_invoke`
 
 ```python
-do_invoke(args: List) → int
+do_invoke(args: list) → int
 ```
 
 
@@ -21373,6 +22964,167 @@ invoke(*args: Any) → int
 
 ---
 
+## <kbd>class</kbd> `StepoverCommand`
+Breaks on the instruction immediately following this one. Ex: Step over call instruction
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.__init__"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.__init__`
+
+```python
+__init__() → None
+```
+
+
+
+
+
+
+---
+
+#### <kbd>property</kbd> StepoverCommand.settings
+
+Return the list of settings for this command.
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.add_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.add_setting`
+
+```python
+add_setting(
+    name: str,
+    value: tuple[typing.Any, type, str],
+    description: str = ''
+) → None
+```
+
+
+
+`add_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name] = value` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.del_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.del_setting`
+
+```python
+del_setting(name: str) → None
+```
+
+
+
+`del_setting` is **DEPRECATED** and will be removed in the future.
+ Use `del self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.do_invoke`
+
+```python
+do_invoke(_: list[str]) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.get_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.get_setting`
+
+```python
+get_setting(name: str) → Any
+```
+
+
+
+`get_setting` is **DEPRECATED** and will be removed in the future.
+ Use `self[setting_name]` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.has_setting"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.has_setting`
+
+```python
+has_setting(name: str) → bool
+```
+
+
+
+`has_setting` is **DEPRECATED** and will be removed in the future.
+ Use `setting_name in self` instead
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.invoke`
+
+```python
+invoke(args: str, from_tty: bool) → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.post_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.post_load`
+
+```python
+post_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.pre_load"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.pre_load`
+
+```python
+pre_load() → None
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=StepoverCommand.usage"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `StepoverCommand.usage`
+
+```python
+usage() → None
+```
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `StubBreakpoint`
 Create a breakpoint to permanently disable a call (fork/alarm/signal/etc.).
 
@@ -21381,7 +23133,7 @@ Create a breakpoint to permanently disable a call (fork/alarm/signal/etc.).
 ## <kbd>function</kbd> `StubBreakpoint.__init__`
 
 ```python
-__init__(func: str, retval: Optional[int]) → None
+__init__(func: str, retval: int | None) → None
 ```
 
 
@@ -21441,10 +23193,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -21459,6 +23213,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -21469,7 +23225,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `StubCommand.wrapper`
 
 ```python
-wrapper(*args: Any, **kwargs: Any) → Callable
+wrapper(*args: Any, **kwargs: Any) → Any
 ```
 
 
@@ -21486,6 +23242,8 @@ wrapper(*args: Any, **kwargs: Any) → Callable
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -21498,6 +23256,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -21804,10 +23564,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -21822,6 +23584,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -21832,7 +23596,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `TraceRunCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -21863,6 +23627,8 @@ get_frames_size() → int
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -21875,6 +23641,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -22032,10 +23800,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -22050,17 +23820,33 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
 ---
 
-<a href="https://cs.github.com/hugsy/gef?q=VMMapCommand.do_invoke"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+<a href="https://cs.github.com/hugsy/gef?q=VMMapCommand.wrapper"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
 
-## <kbd>function</kbd> `VMMapCommand.do_invoke`
+## <kbd>function</kbd> `VMMapCommand.wrapper`
 
 ```python
-do_invoke(argv: List[str]) → None
+wrapper(*args: Any, **kwargs: Any) → Any
+```
+
+
+
+
+
+---
+
+<a href="https://cs.github.com/hugsy/gef?q=VMMapCommand.format_addr_filter"><img align="right" style="float:right;" src="https://img.shields.io/badge/-source-cccccc?style=flat-square"></a>
+
+## <kbd>function</kbd> `VMMapCommand.format_addr_filter`
+
+```python
+format_addr_filter(arg: str, addr: int)
 ```
 
 
@@ -22077,6 +23863,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -22089,6 +23877,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -22194,6 +23984,17 @@ usage() → None
 
 ---
 
+## <kbd>class</kbd> `ValidationError`
+
+
+
+
+
+
+
+
+---
+
 ## <kbd>class</kbd> `VersionCommand`
 Display GEF version info.
 
@@ -22227,10 +24028,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -22245,6 +24048,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -22255,7 +24060,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `VersionCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -22272,6 +24077,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -22284,6 +24091,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -22424,7 +24233,7 @@ canary_address() → int
 ## <kbd>function</kbd> `X86.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -22438,7 +24247,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `X86.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 
@@ -22452,7 +24261,7 @@ get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
 ## <kbd>function</kbd> `X86.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -22466,7 +24275,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `X86.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -22564,7 +24373,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `X86.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -22649,7 +24458,7 @@ canary_address() → int
 ## <kbd>function</kbd> `X86_64.flag_register_to_human`
 
 ```python
-flag_register_to_human(val: Optional[int] = None) → str
+flag_register_to_human(val: int | None = None) → str
 ```
 
 
@@ -22663,7 +24472,7 @@ flag_register_to_human(val: Optional[int] = None) → str
 ## <kbd>function</kbd> `X86_64.get_ith_parameter`
 
 ```python
-get_ith_parameter(i: int, in_func: bool = True) → Tuple[str, Optional[int]]
+get_ith_parameter(i: int, in_func: bool = True) → tuple[str, int | None]
 ```
 
 Retrieves the correct parameter used for the current function call.
@@ -22675,7 +24484,7 @@ Retrieves the correct parameter used for the current function call.
 ## <kbd>function</kbd> `X86_64.get_ra`
 
 ```python
-get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
+get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → int | None
 ```
 
 
@@ -22689,7 +24498,7 @@ get_ra(insn: __main__.Instruction, frame: 'gdb.Frame') → Optional[int]
 ## <kbd>function</kbd> `X86_64.is_branch_taken`
 
 ```python
-is_branch_taken(insn: __main__.Instruction) → Tuple[bool, str]
+is_branch_taken(insn: __main__.Instruction) → tuple[bool, str]
 ```
 
 
@@ -22787,7 +24596,7 @@ reset_caches() → None
 ## <kbd>function</kbd> `X86_64.supports_gdb_arch`
 
 ```python
-supports_gdb_arch(gdb_arch: str) → Optional[bool]
+supports_gdb_arch(gdb_arch: str) → bool | None
 ```
 
 If implemented by a child `Architecture`, this function dictates if the current class supports the loaded ELF file (which can be accessed via `gef.binary`). This callback function will override any assumption made by GEF to determine the architecture.
@@ -22828,10 +24637,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -22846,6 +24657,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -22856,7 +24669,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `XAddressInfoCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -22873,6 +24686,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -22885,6 +24700,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -22995,10 +24812,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -23013,6 +24832,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -23023,7 +24844,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `XFilesCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -23040,6 +24861,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -23052,6 +24875,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -23148,10 +24973,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -23166,6 +24993,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -23176,7 +25005,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `XorMemoryCommand.do_invoke`
 
 ```python
-do_invoke(_: List[str]) → None
+do_invoke(_: list[str]) → None
 ```
 
 
@@ -23193,6 +25022,8 @@ do_invoke(_: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -23205,6 +25036,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -23301,10 +25134,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -23319,6 +25154,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -23329,7 +25166,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `XorMemoryDisplayCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -23346,6 +25183,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -23358,6 +25197,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead
@@ -23454,10 +25295,12 @@ Return the list of settings for this command.
 ```python
 add_setting(
     name: str,
-    value: Tuple[Any, type, str],
+    value: tuple[typing.Any, type, str],
     description: str = ''
 ) → None
 ```
+
+
 
 `add_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name] = value` instead
@@ -23472,6 +25315,8 @@ add_setting(
 del_setting(name: str) → None
 ```
 
+
+
 `del_setting` is **DEPRECATED** and will be removed in the future.
  Use `del self[setting_name]` instead
 
@@ -23482,7 +25327,7 @@ del_setting(name: str) → None
 ## <kbd>function</kbd> `XorMemoryPatchCommand.do_invoke`
 
 ```python
-do_invoke(argv: List[str]) → None
+do_invoke(argv: list[str]) → None
 ```
 
 
@@ -23499,6 +25344,8 @@ do_invoke(argv: List[str]) → None
 get_setting(name: str) → Any
 ```
 
+
+
 `get_setting` is **DEPRECATED** and will be removed in the future.
  Use `self[setting_name]` instead
 
@@ -23511,6 +25358,8 @@ get_setting(name: str) → Any
 ```python
 has_setting(name: str) → bool
 ```
+
+
 
 `has_setting` is **DEPRECATED** and will be removed in the future.
  Use `setting_name in self` instead

@@ -95,7 +95,6 @@ from typing import (
     Type,
     TypeVar,
     cast,
-    TypeAlias,
 )
 from urllib.request import urlopen
 
@@ -520,14 +519,22 @@ class classproperty(property):
         return classmethod(self.fget).__get__(None, owner)()
 
 
-_ExitCode: TypeAlias = str | int | None
+class ParserExit(Exception):
+    """Raised when a `GefArgumentParser` would have terminated the process."""
+
+    def __init__(self, status: int = 0) -> None:
+        self.status = status
+        super().__init__(status)
 
 
-def FakeExit(status: "_ExitCode" = None, /) -> NoReturn:
-    raise RuntimeWarning
+class GefArgumentParser(argparse.ArgumentParser):
+    """An `ArgumentParser` that reports `--help` and malformed arguments back to its caller
+    instead of calling `sys.exit()`, which would take GDB down with it."""
 
-
-setattr(sys, "exit", FakeExit)
+    def exit(self, status: int = 0, message: str | None = None) -> NoReturn:
+        if message:
+            gef_print(message.rstrip())
+        raise ParserExit(status)
 
 
 def parse_arguments(
@@ -543,7 +550,7 @@ def parse_arguments(
         parsers: dict[str, argparse.ArgumentParser] = {}
 
         def build_parser(prog: str) -> argparse.ArgumentParser:
-            parser = argparse.ArgumentParser(prog=prog, add_help=True)
+            parser = GefArgumentParser(prog=prog, add_help=True)
             for argname in required_arguments:
                 argvalue = required_arguments[argname]
                 argtype = type(argvalue)
@@ -599,14 +606,17 @@ def parse_arguments(
 
             return parser
 
-        def wrapper(*args: Any, **kwargs: Any) -> Callable:
+        def wrapper(*args: Any, **kwargs: Any) -> Any:
             # the parser only depends on the command it decorates, so build it once: creating one
             # costs a few `gettext` lookups, on every single invocation of the command
             prog = args[0]._cmdline_
             parser = parsers.get(prog)
             if parser is None:
                 parser = parsers[prog] = build_parser(prog)
-            parsed_args = parser.parse_args(*(args[1:]))
+            try:
+                parsed_args = parser.parse_args(*(args[1:]))
+            except ParserExit:
+                return None
             kwargs["arguments"] = parsed_args
             return f(*args, **kwargs)
 
@@ -938,7 +948,7 @@ class Section:
 
     def __eq__(self, other: object) -> bool:
         if not isinstance(other, Section):
-            raise TypeError
+            raise NotImplementedError
         return (
             self.page_start == other.page_start
             and self.size == other.size
@@ -1733,7 +1743,8 @@ class GlibcArena:
         return
 
     def __eq__(self, other: object) -> bool:
-        assert isinstance(other, GlibcArena)
+        if not isinstance(other, (GlibcArena, int)):
+            raise NotImplementedError
         return self.__address == int(other)
 
     def __str__(self) -> str:
