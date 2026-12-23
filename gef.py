@@ -519,8 +519,10 @@ def parse_arguments(
         return int(x, 0)
 
     def decorator(f: Callable) -> Callable | None:
-        def wrapper(*args: Any, **kwargs: Any) -> Callable:
-            parser = argparse.ArgumentParser(prog=args[0]._cmdline_, add_help=True)
+        parsers: dict[str, argparse.ArgumentParser] = {}
+
+        def build_parser(prog: str) -> argparse.ArgumentParser:
+            parser = argparse.ArgumentParser(prog=prog, add_help=True)
             for argname in required_arguments:
                 argvalue = required_arguments[argname]
                 argtype = type(argvalue)
@@ -574,6 +576,15 @@ def parse_arguments(
                     continue
                 parser.add_argument(*argname, type=argtype, default=argvalue)
 
+            return parser
+
+        def wrapper(*args: Any, **kwargs: Any) -> Callable:
+            # the parser only depends on the command it decorates, so build it once: creating one
+            # costs a few `gettext` lookups, on every single invocation of the command
+            prog = args[0]._cmdline_
+            parser = parsers.get(prog)
+            if parser is None:
+                parser = parsers[prog] = build_parser(prog)
             parsed_args = parser.parse_args(*(args[1:]))
             kwargs["arguments"] = parsed_args
             return f(*args, **kwargs)
