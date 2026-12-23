@@ -1,6 +1,7 @@
 import os
 import pathlib
 import re
+import site
 import subprocess
 import tempfile
 import time
@@ -60,7 +61,14 @@ class RemoteGefUnitTestGeneric(unittest.TestCase):
         # Select a random tcp port for rpyc
         #
         self._port = get_random_port()
-        self._commands = ""
+
+        #
+        # Expose the venv packages (if any)
+        #
+        self._commands = f"""
+pi import sys
+pi sys.path[0:0] = {site.getsitepackages()!r}
+"""
 
         if COVERAGE_DIR:
             self._coverage_file = pathlib.Path(COVERAGE_DIR) / os.getenv(
