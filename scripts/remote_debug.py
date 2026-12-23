@@ -6,26 +6,26 @@ import rpyc.utils.server
 
 RPYC_PORT = 18812
 
+LOGGER = logging.getLogger(__name__)
+
 
 class RemoteDebugService(rpyc.Service):
     def on_connect(self, conn: rpyc.core.protocol.Connection):
-        logging.info(f"connect open: {str(conn)}")
-        return
+        LOGGER.info(f"connect open: {conn!s}")
 
     def on_disconnect(self, conn: rpyc.core.protocol.Connection):
-        logging.info(f"connection closed: {str(conn)}")
-        return
+        LOGGER.info(f"connection closed: {conn!s}")
 
     def exposed_eval(self, cmd):
         return eval(cmd)
 
-    exposed_gdb = gdb  # noqa: F821
+    exposed_gdb = gdb  # noqa: F821 # ty: ignore[unresolved-reference]
 
-    exposed_gef = gef  # noqa: F821
+    exposed_gef = gef  # noqa: F821 # ty: ignore[unresolved-reference]
 
 
 def start_rpyc_service(port: int = RPYC_PORT, bind_host: str = "127.0.0.1"):
-    logging.info(f"RPYC service listening on {bind_host}:tcp/{port}")
+    LOGGER.info(f"RPYC service listening on {bind_host}:tcp/{port}")
     svc = rpyc.utils.server.OneShotServer(
         RemoteDebugService,
         hostname=bind_host,
