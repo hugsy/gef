@@ -38,7 +38,7 @@ jobs:
         shell: bash
 
     steps:
-    - uses: actions/checkout@v6.0.1
+    - uses: actions/checkout@v7.0.1
 
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@v3
@@ -47,7 +47,7 @@ jobs:
       run: .github/tests/setup-dockerfile.sh ${{ matrix.base_image }}
 
     - name: Build container image
-      uses: docker/build-push-action@v6
+      uses: docker/build-push-action@v7
       with:
         context: .
         push: false

@@ -23,13 +23,13 @@ jobs:
   discord:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6.0.1
+      - uses: actions/checkout@v7.0.1
         with:
           fetch-depth: 0
 
       - name: Notify/Push
         if: github.event_name == 'push' && github.repository_owner == 'hugsy'
-        uses: sarisia/actions-status-discord@v1.12
+        uses: sarisia/actions-status-discord@v1.17.1
         with:
           nodetail: true
           title: "[${{ github.repository }}] ${{ github.actor }} pushed to `${{ github.ref_name }}`"
@@ -45,7 +45,7 @@ jobs:
 
       - name: Notify/Pull Request
         if: github.event_name == 'pull_request'
-        uses: sarisia/actions-status-discord@v1.12
+        uses: sarisia/actions-status-discord@v1.17.1
         with:
           nodetail: true
           title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.action }} PR #${{ github.event.pull_request.number }}"
@@ -59,7 +59,7 @@ jobs:
 
       - name: Notify/Issue
         if: github.event_name == 'issues' &&  github.repository_owner == 'hugsy'
-        uses: sarisia/actions-status-discord@v1.12
+        uses: sarisia/actions-status-discord@v1.17.1
         with:
           nodetail: true
           title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.action}} issue #${{ github.event.issue.number }}"
