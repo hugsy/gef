@@ -3467,7 +3467,8 @@ class X86(Architecture):
             )
         elif mnemo in ("jl", "jnge"):
             taken, reason = (
-                bool(val & (1 << flags["overflow"]) != val & (1 << flags["sign"])),
+                bool(val & (1 << flags["overflow"]))
+                != bool(val & (1 << flags["sign"])),
                 "S!=O",
             )
         elif mnemo in ("jle", "jng"):

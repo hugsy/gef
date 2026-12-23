@@ -40,3 +40,30 @@ class GefArchApi(RemoteGefUnitTestGeneric):
         arch = self._gef.arch
         assert arch.arch == "X86"
         assert arch.mode == "32"
+
+    @pytest.mark.skipif(ARCH != "x86_64", reason=f"Skipped for {ARCH}")
+    def test_api_gef_arch_x86_64_is_branch_taken_sf_of(self):
+        """`jl`/`jnge` must be taken iff SF != OF, i.e. the exact negation of `jge`/`jnl`."""
+        root, gdb, gef = self._conn.root, self._gdb, self._gef
+        gdb.execute("start")
+
+        for sign in (0, 1):
+            for overflow in (0, 1):
+                # in $eflags, bit 7 is SF and bit 11 is OF
+                gdb.execute(f"set $eflags = {(sign << 7) | (overflow << 11):#x}")
+                gef.arch.reset_caches()
+
+                less = bool(sign) != bool(overflow)
+                for mnemo, expected in (
+                    ("jl", less),
+                    ("jnge", less),
+                    ("jge", not less),
+                    ("jnl", not less),
+                ):
+                    taken, _ = root.eval(
+                        f'gef.arch.is_branch_taken(Instruction(0x0, "main", "{mnemo}", ["0x0"], b""))'
+                    )
+                    assert taken == expected, (
+                        f"`{mnemo}` with SF={sign} OF={overflow}:"
+                        f" expected taken={expected}, got {taken}"
+                    )
