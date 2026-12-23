@@ -54,6 +54,7 @@ import argparse
 import ast
 import atexit
 import binascii
+import bisect
 import codecs
 import collections
 import configparser
@@ -722,9 +723,7 @@ class Address:
 
     @property
     def valid(self) -> bool:
-        return any(
-            map(lambda x: x.page_start <= self.value < x.page_end, gef.memory.maps)
-        )
+        return gef.memory.lookup(self.value) is not None
 
 
 class Permission(enum.Flag):
@@ -4247,11 +4246,7 @@ def process_lookup_address(address: int) -> Section | None:
         if is_in_x86_kernel(address):
             return None
 
-    for sect in gef.memory.maps:
-        if sect.page_start <= address < sect.page_end:
-            return sect
-
-    return None
+    return gef.memory.lookup(address)
 
 
 @lru_cache()
@@ -12302,6 +12297,8 @@ class GefMemoryManager(GefManager):
     def reset_caches(self) -> None:
         super().reset_caches()
         self.__maps: list[Section] | None = None
+        self.__sorted_maps: list[Section] = []
+        self.__sorted_starts: list[int] | None = None
         return
 
     def write(
@@ -12383,6 +12380,18 @@ class GefMemoryManager(GefManager):
                 raise RuntimeError("Failed to determine memory layout")
             self.__maps = maps
         return self.__maps
+
+    def lookup(self, address: int) -> "Section | None":
+        """Return the mapped `Section` holding `address`, or None if unmapped."""
+        starts = self.__sorted_starts
+        if starts is None:
+            self.__sorted_maps = sorted(self.maps, key=lambda x: x.page_start)
+            starts = self.__sorted_starts = [x.page_start for x in self.__sorted_maps]
+        idx = bisect.bisect_right(starts, address) - 1
+        if idx < 0:
+            return None
+        section = self.__sorted_maps[idx]
+        return section if address < section.page_end else None
 
     def __parse_maps(self) -> list[Section] | None:
         """Return the mapped memory sections. If the current arch has its maps
@@ -12617,6 +12626,8 @@ class GefMemoryManager(GefManager):
             if section.overlaps(s):
                 raise RuntimeError(f"{section} overlaps {s}")
         self.__maps.append(section)
+        self.__sorted_maps = []
+        self.__sorted_starts = None
         return self
 
     def __iadd__(self, section: Section):
