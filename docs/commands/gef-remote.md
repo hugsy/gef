@@ -17,6 +17,7 @@ remote target is detected automatically:
 | `QEMU_USER` | `qemu-<arch> -g PORT binary` |
 | `QEMU_SYSTEM` | `qemu-system-<arch> -s` (GDB stub) |
 | `RR` | [`rr`](https://rr-project.org/) replay (`GDB_UNDER_RR=1`) |
+| `WINEDBG` | [`winedbg --gdb`](https://linux.die.net/man/1/winedbg) proxy (Wine) |
 
 `gef-remote` is only a thin wrapper kept for compatibility: `gef-remote HOST PORT` runs `target
 remote HOST:PORT`, and `gef-remote --pid PID HOST PORT` runs `target extended-remote HOST:PORT`
@@ -131,3 +132,43 @@ Start              End                Offset             Perm Path
 (remote) gef➤  pi len(gef.memory.maps)
 14
 ```
+
+### `winedbg` support
+
+GEF can debug a Windows program running under [Wine](https://www.winehq.org/), through
+[`winedbg`](https://linux.die.net/man/1/winedbg)'s GDB proxy. Start the proxy with `--no-start` so
+that it waits for a GDB to connect instead of spawning one itself, and connect to the port it
+prints:
+
+```text
+$ winedbg --gdb --no-start program.exe
+WineDbg starting on pid 0204
+target remote localhost:36633
+```
+
+```text
+$ gdb -q -ex 'source ~/code/gef/gef.py' -ex 'target remote localhost:36633'
+(winedbg) gef➤  pi gef.session
+Session(type=Remote/WINEDBG, pid=42000, os='linux')
+(winedbg) gef➤  pi gef.session.remote
+RemoteSession(target='localhost:36633', local='/', mode=WINEDBG)
+(winedbg) gef➤  vmmap
+Start              End                Offset             Perm Path
+0x000000007ffc0000 0x000000007ffe0000 0x0000000000000000 rw-
+0x000000007ffe0000 0x000000007ffe1000 0x0000000000000000 r--
+0x0000000140000000 0x0000000140001000 0x0000000000000000 r-x
+0x0000000140001000 0x0000000140007000 0x0000000000000000 r-x
+[...]
+```
+
+A few things work differently in this mode, because the debuggee is a Windows process:
+
+-  The debuggee is a PE, so none of the ELF-derived information is available: `gef.binary` stays
+   unset and there is no auxiliary vector. The architecture is taken from the architecture GDB
+   itself reports for the current frame.
+-  The memory layout comes from winedbg's `monitor mem` command, since neither procfs nor `info
+   proc mappings` applies. Only committed regions are listed, `free` and `reserve`d ones are not.
+-  Permissions are the Windows `PAGE_*` protections. The copy-on-write protections
+   (`PAGE_WRITECOPY`, `PAGE_EXECUTE_WRITECOPY`), which every page of a mapped PE image uses, are
+   reported *without* the `w` bit: writing to them does succeed, but into a private copy.
+-  Heap commands target the glibc allocator and are therefore meaningless against a Windows heap.
