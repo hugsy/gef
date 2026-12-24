@@ -778,6 +778,18 @@ class Permission(enum.Flag):
         return perm
 
     @classmethod
+    def from_monitor_mem(cls, perm_str: str) -> "Permission":
+        perm = cls(0)
+        perm_str = perm_str.ljust(3)
+        if perm_str[0] == "R":
+            perm |= Permission.READ
+        if perm_str[1] == "W":
+            perm |= Permission.WRITE
+        if perm_str[2] == "X":
+            perm |= Permission.EXECUTE
+        return perm
+
+    @classmethod
     def from_info_mem(cls, perm_str: str) -> "Permission":
         perm = cls(0)
         if "r" in perm_str:
@@ -3332,7 +3344,7 @@ class AARCH64(ARM):
 
 
 class X86(Architecture):
-    aliases = ("X86", Elf.Abi.X86_32)
+    aliases = ("X86", "i386", Elf.Abi.X86_32)
     arch = "X86"
     mode = "32"
 
@@ -4173,6 +4185,24 @@ def is_running_in_rr() -> bool:
     return is_running_in_gdbserver() and os.environ.get("GDB_UNDER_RR", None) == "1"
 
 
+def is_running_in_winedbg() -> bool:
+    """Check whether the remote end is a `winedbg --gdb` proxy. winedbg exposes a handful of
+    Windows specific monitor commands that no other stub implements, `wnd` (list the window
+    handles) being one of them."""
+    global gef
+    if gef.session.winedbg_mode is not None:
+        return gef.session.winedbg_mode
+    if not is_running_in_gdbserver():
+        # not cached: a local session can still become a remote one later on
+        return False
+    try:
+        response = gdb.execute("monitor wnd", to_string=True, from_tty=False) or ""
+    except gdb.error:
+        response = ""
+    gef.session.winedbg_mode = "hwnd" in response.lower()
+    return gef.session.winedbg_mode
+
+
 def is_target_coredump() -> bool:
     global gef
     if gef.session.coredump_mode is not None:
@@ -4502,6 +4532,7 @@ def reset_architecture(arch: str | None = None) -> None:
         return
 
     # check for bin running
+    gdb_arch: str | None = None
     if is_alive():
         gdb_arch = gdb.selected_frame().architecture().name()
         preciser_arch = next(
@@ -4521,6 +4552,13 @@ def reset_architecture(arch: str | None = None) -> None:
             raise OSError(
                 f"CPU type is currently not supported: {gef.binary.e_machine}"
             )
+        return
+
+    # if not an ELF (winedbg), fall back on the architecture name GDB
+    # itself reports for the current frame
+    if gdb_arch and gdb_arch.lower() in arches:
+        gef.arch = arches[gdb_arch.lower()]()
+        gef.arch_reason = "The architecture has been detected by GDB"
         return
 
     warn("Did not find any way to guess the correct architecture :(")
@@ -8806,6 +8844,10 @@ class ContextCommand(GenericCommand):
         if not self["enable"] or gef.ui.context_hidden:
             return
 
+        if isinstance(gef.arch, GenericArchitecture):
+            dbg("Unknown architecture, skipping...")
+            return
+
         if not all(_ in self.layout_mapping for _ in argv):
             self.usage()
             return
@@ -10039,7 +10081,10 @@ class DereferenceCommand(GenericCommand):
         register_hints = []
 
         for regname in gef.arch.all_registers:
-            regvalue = gef.arch.register(regname)
+            try:
+                regvalue = gef.arch.register(regname)
+            except gdb.error:
+                continue
             if current_address == regvalue:
                 register_hints.append(regname)
 
@@ -12405,6 +12450,13 @@ class GefMemoryManager(GefManager):
             dbg(f"parse_monitor_info_mem() failed, reason: {str(e)}")
 
         try:
+            maps = list(self.parse_monitor_mem())
+            if maps:
+                return maps
+        except Exception as e:
+            dbg(f"parse_monitor_mem() failed, reason: {str(e)}")
+
+        try:
             # as a very last resort, use a mock rwx memory layout only if a session is running
             assert gef.binary and gef.session.pid
             warn("Could not determine memory layout accurately, using mock layout")
@@ -12542,6 +12594,42 @@ class GefMemoryManager(GefManager):
 
             perm = Permission.from_monitor_info_mem(perms)
             yield Section(page_start=start, page_end=end, offset=off, permission=perm)
+
+    @staticmethod
+    def parse_monitor_mem() -> Generator[Section, None, None]:
+        """Get the memory mapping from winedbg's command `monitor mem`.
+        This can raise an exception, which the memory manager takes to mean
+        that this method does not work to get a map.
+        """
+        # Expected output format:
+        # Address  Size     State   Type    RWX
+        # 0000000000000000 000000007fde0000 free
+        # 000000007fde0000 00000000001e0000 reserve private RW
+        # 000000007ffe0000 0000000000001000 commit  private R
+        # 0000000140000000 0000000000001000 commit  image   RCX
+        stream = StringIO(gdb.execute("monitor mem", to_string=True))
+
+        for line in stream:
+            parts = line.split(maxsplit=4)
+            if len(parts) < 4:
+                continue
+
+            try:
+                start = int(parts[0], 16)
+                size = int(parts[1], 16)
+            except ValueError:
+                continue
+
+            if parts[2] != "commit":
+                continue
+
+            perms = parts[4].rstrip() if len(parts) == 5 else ""
+            yield Section(
+                page_start=start,
+                page_end=start + size,
+                offset=0,
+                permission=Permission.from_monitor_mem(perms),
+            )
 
     @staticmethod
     def parse_gdb_maintenance_info_sections() -> Generator[Section, None, None]:
@@ -12929,6 +13017,7 @@ class GefSessionManager(GefManager):
         self.remote_initializing: bool = False
         self.qemu_mode: bool = False
         self.coredump_mode: bool | None = None
+        self.winedbg_mode: bool | None = None
         self.convenience_vars_index: int = 0
         self.heap_allocated_chunks: list[tuple[int, int]] = []
         self.heap_freed_chunks: list[tuple[int, int]] = []
@@ -12982,6 +13071,7 @@ class GefSessionManager(GefManager):
         session = session or self.remote
         self.remote = None
         self.remote_initializing = False
+        self.winedbg_mode = None
         if session is not None:
             session.close()
         return
@@ -12998,6 +13088,8 @@ class GefSessionManager(GefManager):
         if not is_alive():
             return None
         if is_running_in_qemu_system():
+            return None
+        if is_running_in_winedbg():
             return None
         if not self._auxiliary_vector:
             auxiliary_vector = {}
@@ -13123,6 +13215,7 @@ class GefRemoteSessionManager(GefSessionManager):
         GDBSERVER_MULTI = 3
         QEMU_USER = 4
         QEMU_SYSTEM = 5
+        WINEDBG = 6
 
         def __str__(self):
             return self.name
@@ -13140,6 +13233,8 @@ class GefRemoteSessionManager(GefSessionManager):
                     return Color.boldify("(qemu) ")
                 case GefRemoteSessionManager.RemoteMode.RR:
                     return Color.boldify("(rr) ")
+                case GefRemoteSessionManager.RemoteMode.WINEDBG:
+                    return Color.boldify("(winedbg) ")
                 case (
                     GefRemoteSessionManager.RemoteMode.GDBSERVER
                     | GefRemoteSessionManager.RemoteMode.GDBSERVER_MULTI
@@ -13155,6 +13250,8 @@ class GefRemoteSessionManager(GefSessionManager):
                 return GefRemoteSessionManager.RemoteMode.QEMU_USER
             if is_running_in_rr():
                 return GefRemoteSessionManager.RemoteMode.RR
+            if is_running_in_winedbg():
+                return GefRemoteSessionManager.RemoteMode.WINEDBG
             if is_running_in_gdbserver():
                 if is_target_extended_remote():
                     return GefRemoteSessionManager.RemoteMode.GDBSERVER_MULTI
@@ -13235,6 +13332,8 @@ class GefRemoteSessionManager(GefSessionManager):
                 self.__setup_qemu_system()
             case GefRemoteSessionManager.RemoteMode.RR:
                 self.__setup_rr()
+            case GefRemoteSessionManager.RemoteMode.WINEDBG:
+                self.__setup_winedbg()
             case GefRemoteSessionManager.RemoteMode.GDBSERVER:
                 self.__setup_remote()
             case GefRemoteSessionManager.RemoteMode.GDBSERVER_MULTI:
@@ -13247,10 +13346,13 @@ class GefRemoteSessionManager(GefSessionManager):
         try:
             gef.binary = Elf(self.lfile)
         except RuntimeError:
-            # a qemu-system target does not need to have a file loaded in GDB
-            if self.mode != GefRemoteSessionManager.RemoteMode.QEMU_SYSTEM:
+            # a qemu-system target does not need to have a file loaded in GDB, nor does winedbg
+            if self.mode not in (
+                GefRemoteSessionManager.RemoteMode.QEMU_SYSTEM,
+                GefRemoteSessionManager.RemoteMode.WINEDBG,
+            ):
                 raise
-            dbg("[remote] no file loaded for the qemu-system target")
+            dbg(f"[remote] no ELF file loaded for the {self.mode} target")
         reset_architecture()
         return True
 
@@ -13271,6 +13373,10 @@ class GefRemoteSessionManager(GefSessionManager):
         return True
 
     def __setup_rr(self) -> bool:
+        self.__local_root_path = pathlib.Path("/")
+        return True
+
+    def __setup_winedbg(self) -> bool:
         self.__local_root_path = pathlib.Path("/")
         return True
 

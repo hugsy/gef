@@ -15,4 +15,4 @@ gdb -q -ex "gef missing" -ex "gef help" -ex "gef config" -ex start -ex continue 
 make -C tests/binaries -j ${GEF_CI_NB_CPU}
 
 # Run pytest
-python${PY_VER} -m pytest --forked -n ${GEF_CI_NB_CPU} -v -m "not benchmark" tests/
+python${PY_VER} -m pytest --forked -n ${GEF_CI_NB_CPU} -v -m "not benchmark and not winedbg" tests/

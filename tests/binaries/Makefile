@@ -1,4 +1,5 @@
 CC              =       gcc
+WINCC           ?=      x86_64-w64-mingw32-gcc
 DEBUG           =       1
 CFLAGS          +=      -Wall
 SOURCES         =       $(wildcard *.c)
@@ -25,6 +26,11 @@ endif
 all: $(LINKED)
 
 
+%.exe : %.c
+	@echo "[+] Building '$(TMPDIR)/$@'"
+	@mkdir -p $(TMPDIR)
+	@$(WINCC) $(CFLAGS) $(EXTRA_FLAGS) -o $(TMPDIR)/$@ $? $(LDFLAGS)
+
 %.out : %.c
 	@echo "[+] Building '$(TMPDIR)/$@'"
 	@mkdir -p $(TMPDIR)
@@ -36,7 +42,7 @@ all: $(LINKED)
 
 clean :
 	@echo "[+] Cleaning stuff"
-	@cd $(TMPDIR) && rm -f $(LINKED)
+	@cd $(TMPDIR) && rm -f $(LINKED) $(LINKED:.out=.exe)
 
 format-string-helper.out: EXTRA_FLAGS := -Wno-format-security
 
