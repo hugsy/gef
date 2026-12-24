@@ -992,6 +992,7 @@ class Elf(FileFormat):
         ELF_64_BITS = 0x02
 
     ELF_MAGIC = 0x7F454C46
+    EF_MIPS_ABI2 = 0x00000020
 
     class Abi(enum.Enum):
         X86_64 = 0x3E
@@ -1155,6 +1156,13 @@ class Elf(FileFormat):
     @property
     def entry_point(self) -> int:
         return self.e_entry
+
+    def is_mips_n32(self) -> bool:
+        return (
+            self.e_machine == Elf.Abi.MIPS
+            and self.e_class == Elf.Class.ELF_32_BITS
+            and bool(self.e_flags & Elf.EF_MIPS_ABI2)
+        )
 
     @classmethod
     def is_valid(cls, path: pathlib.Path) -> bool:
@@ -2703,6 +2711,7 @@ class Architecture(ArchitectureBase):
 
     # Optionally defined attributes
     _ptrsize: int | None = None
+    _register_size: int | None = None
     _endianness: Endianness | None = None
     special_registers: tuple[()] | tuple[str, ...] = ()
     maps: GefMemoryMapProvider | None = None
@@ -2819,6 +2828,12 @@ class Architecture(ArchitectureBase):
             else:
                 self._ptrsize = gdb.parse_and_eval("$pc").type.sizeof
         return self._ptrsize
+
+    @property
+    def register_size(self) -> int:
+        if self._register_size is not None:
+            return self._register_size
+        return self.ptrsize
 
     @property
     def endianness(self) -> Endianness:
@@ -4046,6 +4061,20 @@ class MIPS64(MIPS):
         )
 
 
+class MIPSN32(MIPS64):
+    aliases = ("MIPSN32",)
+    arch = "MIPS"
+    mode = "MIPS64"
+    _ptrsize = 4
+    _register_size = 8
+
+    @staticmethod
+    def supports_gdb_arch(gdb_arch: str) -> bool | None:
+        if not gef.binary or not isinstance(gef.binary, Elf):
+            return False
+        return gdb_arch.startswith("mips") and gef.binary.is_mips_n32()
+
+
 def copy_to_clipboard(data: bytes) -> None:
     """Helper function to submit data to the clipboard"""
     if sys.platform == "linux":
@@ -4515,7 +4544,10 @@ def reset_architecture(arch: str | None = None) -> None:
     # last resort, use the info from elf header to find it from the known architectures
     if gef.binary and isinstance(gef.binary, Elf):
         try:
-            gef.arch = arches[gef.binary.e_machine]()
+            if gef.binary.is_mips_n32():
+                gef.arch = arches["mipsn32"]()
+            else:
+                gef.arch = arches[gef.binary.e_machine]()
             gef.arch_reason = "The architecture has been detected via the ELF headers"
         except KeyError:
             raise OSError(
@@ -4586,7 +4618,9 @@ def format_address_spaces(addr: int, left: bool = True) -> str:
 def align_address(address: int) -> int:
     """Align the provided address to the process's native length."""
     return (
-        address & 0xFFFFFFFFFFFFFFFF if gef.arch.ptrsize == 8 else address & 0xFFFFFFFF
+        address & 0xFFFFFFFFFFFFFFFF
+        if gef.arch.register_size == 8
+        else address & 0xFFFFFFFF
     )
 
 
