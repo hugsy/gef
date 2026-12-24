@@ -992,6 +992,7 @@ class Elf(FileFormat):
         ELF_64_BITS = 0x02
 
     ELF_MAGIC = 0x7F454C46
+    EF_MIPS_ABI2 = 0x00000020
 
     class Abi(enum.Enum):
         X86_64 = 0x3E
@@ -1155,6 +1156,13 @@ class Elf(FileFormat):
     @property
     def entry_point(self) -> int:
         return self.e_entry
+
+    def is_mips_n32(self) -> bool:
+        return (
+            self.e_machine == Elf.Abi.MIPS
+            and self.e_class == Elf.Class.ELF_32_BITS
+            and bool(self.e_flags & Elf.EF_MIPS_ABI2)
+        )
 
     @classmethod
     def is_valid(cls, path: pathlib.Path) -> bool:
@@ -2703,6 +2711,7 @@ class Architecture(ArchitectureBase):
 
     # Optionally defined attributes
     _ptrsize: int | None = None
+    _register_size: int | None = None
     _endianness: Endianness | None = None
     special_registers: tuple[()] | tuple[str, ...] = ()
     maps: GefMemoryMapProvider | None = None
@@ -2819,6 +2828,12 @@ class Architecture(ArchitectureBase):
             else:
                 self._ptrsize = gdb.parse_and_eval("$pc").type.sizeof
         return self._ptrsize
+
+    @property
+    def register_size(self) -> int:
+        if self._register_size is not None:
+            return self._register_size
+        return self.ptrsize
 
     @property
     def endianness(self) -> Endianness:
@@ -4046,6 +4061,58 @@ class MIPS64(MIPS):
         )
 
 
+class MIPSN32(MIPS64):
+    aliases = ("MIPSN32",)
+    arch = "MIPS"
+    mode = "MIPS64"
+    all_registers = (
+        "$zero",
+        "$at",
+        "$v0",
+        "$v1",
+        "$a0",
+        "$a1",
+        "$a2",
+        "$a3",
+        "$a4",
+        "$a5",
+        "$a6",
+        "$a7",
+        "$t0",
+        "$t1",
+        "$t2",
+        "$t3",
+        "$s0",
+        "$s1",
+        "$s2",
+        "$s3",
+        "$s4",
+        "$s5",
+        "$s6",
+        "$s7",
+        "$t8",
+        "$t9",
+        "$k0",
+        "$k1",
+        "$s8",
+        "$pc",
+        "$sp",
+        "$hi",
+        "$lo",
+        "$fir",
+        "$ra",
+        "$gp",
+    )
+    _ptrsize = 4
+    _register_size = 8
+
+    @staticmethod
+    def supports_gdb_arch(gdb_arch: str) -> bool | None:
+        if not gef.binary or not isinstance(gef.binary, Elf):
+            return False
+        return gdb_arch.startswith("mips") and gef.binary.is_mips_n32()
+
+
 def copy_to_clipboard(data: bytes) -> None:
     """Helper function to submit data to the clipboard"""
     if sys.platform == "linux":
@@ -4515,7 +4582,10 @@ def reset_architecture(arch: str | None = None) -> None:
     # last resort, use the info from elf header to find it from the known architectures
     if gef.binary and isinstance(gef.binary, Elf):
         try:
-            gef.arch = arches[gef.binary.e_machine]()
+            if gef.binary.is_mips_n32():
+                gef.arch = arches["mipsn32"]()
+            else:
+                gef.arch = arches[gef.binary.e_machine]()
             gef.arch_reason = "The architecture has been detected via the ELF headers"
         except KeyError:
             raise OSError(
@@ -4583,11 +4653,25 @@ def format_address_spaces(addr: int, left: bool = True) -> str:
     return f"{addr:#x}".ljust(width)
 
 
+def format_register_spaces(value: int, left: bool = True) -> str:
+    """Format a register value according to its size, but with spaces instead of zeroes."""
+    width = gef.arch.register_size * 2 + 2
+    value = align_register(value)
+
+    if not left:
+        return f"{value:#x}".rjust(width)
+
+    return f"{value:#x}".ljust(width)
+
+
 def align_address(address: int) -> int:
     """Align the provided address to the process's native length."""
-    return (
-        address & 0xFFFFFFFFFFFFFFFF if gef.arch.ptrsize == 8 else address & 0xFFFFFFFF
-    )
+    return address & ((1 << (gef.arch.ptrsize * 8)) - 1)
+
+
+def align_register(value: int) -> int:
+    """Align the provided value to the current architecture's register size."""
+    return value & ((1 << (gef.arch.register_size * 8)) - 1)
 
 
 def align_address_to_size(address: int, align: int) -> int:
@@ -8337,7 +8421,6 @@ class DetailRegistersCommand(GenericCommand):
             if invalid_regs:
                 err(f"invalid registers for architecture: {', '.join(invalid_regs)}")
 
-        memsize = gef.arch.ptrsize
         endian = str(gef.arch.endianness)
         charset = string.printable
         widest = max(map(len, gef.arch.all_registers))
@@ -8357,11 +8440,12 @@ class DetailRegistersCommand(GenericCommand):
                 )
                 continue
 
-            value = align_address(int(reg))
+            register_value = align_register(int(reg))
+            value = align_address(register_value)
             ctx_cmd = gef.gdb.commands["context"]
             assert isinstance(ctx_cmd, ContextCommand)
             old_value = ctx_cmd.old_registers.get(regname, 0)
-            if value == old_value:
+            if register_value == align_register(old_value or 0):
                 color = unchanged_color
             else:
                 color = changed_color
@@ -8383,7 +8467,7 @@ class DetailRegistersCommand(GenericCommand):
             if addr.valid:
                 line += str(addr)
             else:
-                line += format_address_spaces(value)
+                line += format_register_spaces(register_value)
             addrs = dereference_from(value)
 
             if len(addrs) > 1:
@@ -8393,9 +8477,14 @@ class DetailRegistersCommand(GenericCommand):
 
             # check to see if reg value is ascii
             try:
-                fmt = f"{endian}{'I' if memsize == 4 else 'Q'}"
-                last_addr = int(addrs[-1], 16)
-                val = gef_pystring(struct.pack(fmt, last_addr))
+                if len(addrs) > 1:
+                    value_to_pack = int(addrs[-1], 16)
+                    value_size = gef.arch.ptrsize
+                else:
+                    value_to_pack = register_value
+                    value_size = gef.arch.register_size
+                fmt = f"{endian}{'I' if value_size == 4 else 'Q'}"
+                val = gef_pystring(struct.pack(fmt, value_to_pack))
                 if all([_ in charset for _ in val]):
                     line += f' ("{Color.colorify(val, string_color)}"?)'
             except ValueError:
@@ -8894,7 +8983,7 @@ class ContextCommand(GenericCommand):
 
         widest = curlen = max(map(len, gef.arch.all_registers))
         curlen += 5
-        curlen += gef.arch.ptrsize * 2
+        curlen += gef.arch.register_size * 2
         nb = get_terminal_size()[1] // curlen
         i = 1
         line = ""
@@ -8926,20 +9015,21 @@ class ContextCommand(GenericCommand):
             old_value = self.old_registers.get(reg, 0)
 
             padreg = reg.ljust(widest, " ")
-            value = align_address(new_value)
-            old_value = align_address(old_value or 0)
-            if value == old_value:
+            register_value = align_register(new_value)
+            old_value = align_register(old_value or 0)
+            value = align_address(register_value)
+            if register_value == old_value:
                 line += f"{Color.colorify(padreg, regname_color)}: "
             else:
                 line += f"{Color.colorify(padreg, changed_color)}: "
             if new_value_type_flag:
-                line += f"{format_address_spaces(value)} "
+                line += f"{format_register_spaces(register_value)} "
             else:
                 addr = lookup_address(align_address(int(value)))
                 if addr.valid:
                     line += f"{addr!s} "
                 else:
-                    line += f"{format_address_spaces(value)} "
+                    line += f"{format_register_spaces(register_value)} "
 
             if i % nb == 0:
                 gef_print(line)
@@ -10040,7 +10130,7 @@ class DereferenceCommand(GenericCommand):
 
         for regname in gef.arch.all_registers:
             regvalue = gef.arch.register(regname)
-            if current_address == regvalue:
+            if current_address == align_address(regvalue):
                 register_hints.append(regname)
 
         if register_hints:
