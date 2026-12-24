@@ -8,6 +8,8 @@ import logging
 import os
 import pathlib
 import platform
+import re
+import selectors
 import shutil
 import struct
 import subprocess
@@ -61,6 +63,24 @@ assert GDBSERVER_BINARY.exists()
 
 QEMU_USER_X64_BINARY = which("qemu-x86_64")
 assert QEMU_USER_X64_BINARY.exists()
+
+# Neither wine nor the cross-compiler that builds the `.exe` targets is present on CI, so both
+# are looked up leniently: the tests that need them skip when they are missing. They are also
+# only usable on x86: wine can run an x86 PE on an x86_64 host, but on an arm64 one it refuses
+# the PEs mingw can build (there is no aarch64 mingw to build a native one with either).
+WINEDBG_BINARY: Optional[pathlib.Path] = (
+    pathlib.Path(shutil.which("winedbg")) if shutil.which("winedbg") else None
+)
+WINEDBG_CROSS_CC: Optional[pathlib.Path] = (
+    pathlib.Path(shutil.which(os.getenv("WINCC", "x86_64-w64-mingw32-gcc")))
+    if shutil.which(os.getenv("WINCC", "x86_64-w64-mingw32-gcc"))
+    else None
+)
+WINEDBG_SUPPORTED = (
+    WINEDBG_BINARY is not None and WINEDBG_CROSS_CC is not None and ARCH == "x86_64"
+)
+# creating the wine prefix on the very first run takes a while
+WINEDBG_STARTUP_TIMEOUT_SEC: float = 90.0
 
 GEF_RIGHT_ARROW = " → "
 
@@ -184,6 +204,67 @@ def gdbserver_multi_session(
         yield sess
     finally:
         stop_gdbserver(sess)
+
+
+@contextlib.contextmanager
+def winedbg_session(
+    exe: Union[str, pathlib.Path],
+    timeout: float = WINEDBG_STARTUP_TIMEOUT_SEC,
+):
+    """Start a `winedbg --gdb` proxy on `exe`, which must be a PE that the local wine can run.
+    `--no-start` creates the process suspended and makes winedbg wait for a GDB to connect
+    instead of spawning one itself; the port it picked is only known from the `target remote
+    localhost:<port>` line it writes to stderr, so scrape it out of the (otherwise very noisy)
+    wine output.
+
+    Yields: the port winedbg listens on.
+    """
+    if not WINEDBG_BINARY:
+        raise FileNotFoundError("Missing file `winedbg`")
+
+    cmd = [str(WINEDBG_BINARY), "--gdb", "--no-start", str(exe)]
+    logging.debug(f"Starting {cmd}")
+    sess = subprocess.Popen(
+        cmd,
+        stdout=subprocess.PIPE,
+        stderr=subprocess.STDOUT,
+        text=True,
+    )
+    try:
+        assert sess.stdout
+        port = None
+        output = []
+        selector = selectors.DefaultSelector()
+        selector.register(sess.stdout, selectors.EVENT_READ)
+        deadline = time.time() + timeout
+        while port is None and time.time() < deadline:
+            if not selector.select(timeout=1.0):
+                # nothing to read: keep waiting, unless winedbg gave up already
+                if sess.poll() is not None:
+                    break
+                continue
+            line = sess.stdout.readline()
+            if not line:
+                break
+            output.append(line.rstrip())
+            match = re.search(r"target remote localhost:(\d+)", line)
+            if match:
+                port = int(match.group(1))
+        selector.close()
+
+        if port is None:
+            # wine refuses a PE it cannot run (e.g. an x86 one on an arm64 host), so report
+            # what it said rather than just the timeout
+            raise RuntimeError(
+                f"winedbg did not report a port for '{exe}'. Its output was:\n"
+                + "\n".join(output[-15:])
+            )
+
+        yield port
+    finally:
+        if sess.poll() is None:
+            sess.kill()
+            sess.wait()
 
 
 def start_qemuuser(
