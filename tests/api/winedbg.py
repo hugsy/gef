@@ -239,6 +239,7 @@ class WinedbgApi(RemoteGefUnitTestGeneric):
             gdb.execute("pi gef.arch = _gef_test_arch")
 
 
+@pytest.mark.winedbg
 @pytest.mark.skipif(
     not WINEDBG_SUPPORTED,
     reason=f"needs wine, a mingw cross-compiler and an x86_64 host (this one is {ARCH})",
