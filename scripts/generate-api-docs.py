@@ -4,7 +4,6 @@ import re
 import subprocess
 from pathlib import Path
 
-
 GEF_ROOT = Path(__file__).resolve().parent.parent
 OUTPUT_PATH = GEF_ROOT / "docs" / "api"
 DOC_PATH = OUTPUT_PATH / "gef.md"

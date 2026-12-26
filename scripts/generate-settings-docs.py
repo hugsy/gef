@@ -9,7 +9,6 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-
 GEF_ROOT = Path(__file__).resolve().parent.parent
 GEF_PATH = GEF_ROOT / "gef.py"
 MKDOCS_PATH = GEF_ROOT / "mkdocs.yml"

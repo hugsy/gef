@@ -7,7 +7,6 @@ import subprocess
 import tempfile
 from pathlib import Path
 
-
 GEF_ROOT = Path(__file__).resolve().parent.parent
 TESTS_PATH = GEF_ROOT / "tests"
 OUTPUT_PATH = GEF_ROOT / "docs" / "coverage"
