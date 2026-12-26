@@ -16,6 +16,9 @@ jobs:
       - uses: actions/checkout@v7.0.1
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+      - uses: actions/setup-python@v7.1.0
+        with:
+          python-version: "3.10"
       - name: Install pre-requisite
         run: |
           sudo apt update
@@ -25,10 +28,9 @@ jobs:
           python${version} -m pip install --requirement tests/requirements.txt --upgrade
       - name: Regenerate GEF API file
         run: |
-          echo "source $(pwd)/gef.py" > ~/.gdbinit
-          bash scripts/generate-api-docs.sh
-          bash scripts/generate-settings-docs.sh
-          bash scripts/generate-coverage-docs.sh
+          python3.10 scripts/generate-api-docs.py
+          python3.10 scripts/generate-settings-docs.py
+          python3.10 scripts/generate-coverage-docs.py
       - name: Build and publish the docs
         run: |
           git config --global user.name "hugsy"

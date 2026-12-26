@@ -18,6 +18,9 @@ jobs:
     steps:
     - name: Checkout
       uses: actions/checkout@v7.0.1
+    - uses: actions/setup-python@v7.1.0
+      with:
+        python-version: "3.10"
     - name: Setup
       run: |
         export NEEDRESTART_MODE=n
@@ -37,9 +40,9 @@ jobs:
         python${{ env.PY_VER }} -m pip install --user --upgrade -r tests/requirements.txt -r docs/requirements.txt  --quiet
         current_score=$(curl --silent https://hugsy.github.io/gef/coverage/gef_py.html | grep pc_cov | sed 's?.*<span class="pc_cov">\([^%]*\)%</span>?\1?g')
         make -C tests/binaries
-        bash scripts/generate-coverage-docs.sh
+        python3.10 scripts/generate-coverage-docs.py
         new_score=$(cat docs/coverage/gef_py.html | grep pc_cov | sed 's?.*<span class="pc_cov">\([^%]*\)%</span>?\1?g')
-        score_diff=$(python -c "print(f'{${new_score} - ${current_score}:.04f}')")
+        score_diff=$(python3.10 -c "print(f'{${new_score} - ${current_score}:.04f}')")
         echo "new_score=${new_score}" >> $GITHUB_OUTPUT
         echo "current_score=${current_score}" >> $GITHUB_OUTPUT
         echo "score_diff=${score_diff}" >> $GITHUB_OUTPUT
