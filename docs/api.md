@@ -19,13 +19,14 @@ Here is the most basic skeleton for creating a new `GEF` command named `newcmd`:
 @register
 class NewCommand(GenericCommand):
     """Dummy new command."""
+
     _cmdline_ = "newcmd"
-    _syntax_  = f"{_cmdline_}"
+    _syntax_ = f"{_cmdline_}"
     # optionally
     # _examples_ = [f"{_cmdline_} arg1 ...", ]
     # _aliases_ = ["alias_to_cmdline", ]
 
-    @only_if_gdb_running         # not required, ensures that the debug session is started
+    @only_if_gdb_running  # not required, ensures that the debug session is started
     def do_invoke(self, argv):
         # let's say we want to print some info about the architecture of the current binary
         print(f"gef.arch={gef.arch}")
@@ -84,13 +85,19 @@ Here is a simple example of how to make a custom context pane:
 
 ```python
 __start_time__ = int(time.time())
+
+
 def wasted_time_debugging():
     gef_print("You have wasted {} seconds!".format(int(time.time()) - __start_time__))
+
 
 def wasted_time_debugging_title():
     return "wasted:time:debugging:{}".format(int(time.time()) - __start_time__)
 
-register_external_context_pane("wasted_time_debugging", wasted_time_debugging, wasted_time_debugging_title)
+
+register_external_context_pane(
+    "wasted_time_debugging", wasted_time_debugging, wasted_time_debugging_title
+)
 ```
 
 Loading it in `GEF` is as easy as loading a command
@@ -254,9 +261,9 @@ gef➤ mycommand --blah 3 14 159 2653
 The function `MyCommand!do_invoke()` can use the command line argument value
 
 ```python
-args.foo == [3, 14, 159, 2653] # a List(int) from user input
-args.bleh == "" # the default value
-args.blah == True # set to True because user input declared the option (would have been False otherwise)
+args.foo == [3, 14, 159, 2653]  # a List(int) from user input
+args.bleh == ""  # the default value
+args.blah == True  # set to True because user input declared the option (would have been False otherwise)
 ```
 
 ### Adding new architectures

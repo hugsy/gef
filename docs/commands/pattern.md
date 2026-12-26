@@ -28,6 +28,7 @@ The equivalent command with `pwntools` is
 
 ```python
 from pwn import *
+
 p = cyclic(128, n=8)
 ```
 

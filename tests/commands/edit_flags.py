@@ -24,7 +24,7 @@ class EditFlagsCommand(RemoteGefUnitTestGeneric):
         assert res.startswith("[") and res.endswith("]")
 
         # pick first flag
-        idx = list(gef.arch.flags_table.keys())[0]
+        idx = next(iter(gef.arch.flags_table.keys()))
         name = gef.arch.flags_table[idx]
         gdb.execute(f"edit-flags -{name}")
         assert gef.arch.register(gef.arch.flag_register) & (1 << idx) == 0
@@ -34,7 +34,7 @@ class EditFlagsCommand(RemoteGefUnitTestGeneric):
         gef = self._gef
         gdb.execute("start")
 
-        idx = list(gef.arch.flags_table.keys())[0]
+        idx = next(iter(gef.arch.flags_table.keys()))
         name = gef.arch.flags_table[idx]
         gdb.execute(f"edit-flags +{name}")
         assert gef.arch.register(gef.arch.flag_register) & (1 << idx) != 0
@@ -44,7 +44,7 @@ class EditFlagsCommand(RemoteGefUnitTestGeneric):
         gef = self._gef
 
         gdb.execute("start")
-        idx = list(gef.arch.flags_table.keys())[0]
+        idx = next(iter(gef.arch.flags_table.keys()))
         name = gef.arch.flags_table[idx]
         init_val = gef.arch.register(gef.arch.flag_register) & (1 << idx)
 

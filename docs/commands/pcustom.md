@@ -70,17 +70,18 @@ The code can be defined just as any Python (using `ctypes`) code.
 ```python
 from ctypes import *
 
-'''
+"""
 typedef struct {
   int age;
   char name[256];
   int id;
 } person_t;
-'''
+"""
+
 
 class person_t(Structure):
     _fields_ = [
-        ("age",  c_int),
+        ("age", c_int),
         ("name", c_char * 256),
         ("id", c_int),
     ]
@@ -89,11 +90,7 @@ class person_t(Structure):
         # You can define a function to substitute the value
         ("age", lambda age: "Old" if age > 40 else "Young"),
         # Or alternatively a list of 2-tuples
-        ("id", [
-            (0, "root"),
-            (1, "normal user"),
-            (None, "Invalid person")
-        ])
+        ("id", [(0, "root"), (1, "normal user"), (None, "Invalid person")]),
     ]
 ```
 
@@ -145,15 +142,16 @@ class as a dynamic one very easily:
 import ctypes
 from typing import Optional
 
-def person_t(gef: Optional["Gef"]=None):
+
+def person_t(gef: Optional["Gef"] = None):
     fields = [
-        ("age",  ctypes.c_int),
+        ("age", ctypes.c_int),
         ("name", ctypes.c_char * 256),
         ("id", ctypes.c_int),
     ]
 
     class person_cls(ctypes.Structure):
-      _fields_ = fields
+        _fields_ = fields
 
     return person_cls
 ```
@@ -165,23 +163,22 @@ differently with its runtime information. For example, we can add constraints to
 import ctypes
 from typing import Optional
 
-def person_t(gef: Optional["Gef"]==None):
+
+def person_t(gef: Optional["Gef"] == None):
     fields = [
-        ("age",  ctypes.c_uint8),
+        ("age", ctypes.c_uint8),
         ("name", ctypes.c_char * 256),
         ("id", ctypes.c_uint8),
     ]
 
     # constraint on the libc version
     if gef.libc.version > (2, 27):
-      # or on the pointer size
-      pointer_type = ctypes.c_uint64 if gef.arch.ptrsize == 8 else ctypes.c_uint32
-      fields += [
-        ("new_field", pointer_size)
-      ]
+        # or on the pointer size
+        pointer_type = ctypes.c_uint64 if gef.arch.ptrsize == 8 else ctypes.c_uint32
+        fields += [("new_field", pointer_size)]
 
     class person_cls(ctypes.Structure):
-      _fields_ = fields
+        _fields_ = fields
 
     return person_cls
 ```
