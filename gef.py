@@ -4065,6 +4065,7 @@ class MIPSN32(MIPS64):
     aliases = ("MIPSN32",)
     arch = "MIPS"
     mode = "MIPS64"
+    function_parameters = ("$a0", "$a1", "$a2", "$a3", "$a4", "$a5", "$a6", "$a7")
     all_registers = (
         "$zero",
         "$at",
@@ -4672,6 +4673,22 @@ def align_address(address: int) -> int:
 def align_register(value: int) -> int:
     """Align the provided value to the current architecture's register size."""
     return value & ((1 << (gef.arch.register_size * 8)) - 1)
+
+
+def is_valid_pointer(value: int) -> bool:
+    """Check that a register value is a zero- or sign-extended pointer."""
+    register_value = align_register(value)
+    address = align_address(register_value)
+    if register_value == address:
+        return True
+
+    pointer_bits = gef.arch.ptrsize * 8
+    register_bits = gef.arch.register_size * 8
+    if register_bits <= pointer_bits or not address & (1 << (pointer_bits - 1)):
+        return False
+
+    extension_mask = ((1 << register_bits) - 1) ^ ((1 << pointer_bits) - 1)
+    return register_value == address | extension_mask
 
 
 def align_address_to_size(address: int, align: int) -> int:
@@ -8442,6 +8459,7 @@ class DetailRegistersCommand(GenericCommand):
 
             register_value = align_register(int(reg))
             value = align_address(register_value)
+            valid_pointer = is_valid_pointer(register_value)
             ctx_cmd = gef.gdb.commands["context"]
             assert isinstance(ctx_cmd, ContextCommand)
             old_value = ctx_cmd.old_registers.get(regname, 0)
@@ -8463,12 +8481,12 @@ class DetailRegistersCommand(GenericCommand):
                 gef_print(line)
                 continue
 
-            addr = lookup_address(align_address(int(value)))
-            if addr.valid:
+            addr = lookup_address(value) if valid_pointer else None
+            if addr is not None and addr.valid and register_value == value:
                 line += str(addr)
             else:
                 line += format_register_spaces(register_value)
-            addrs = dereference_from(value)
+            addrs = dereference_from(value) if valid_pointer else []
 
             if len(addrs) > 1:
                 sep = f" {RIGHT_ARROW} "
@@ -8984,7 +9002,7 @@ class ContextCommand(GenericCommand):
         widest = curlen = max(map(len, gef.arch.all_registers))
         curlen += 5
         curlen += gef.arch.register_size * 2
-        nb = get_terminal_size()[1] // curlen
+        nb = max(get_terminal_size()[1] // curlen, 1)
         i = 1
         line = ""
         changed_color = gef.config["theme.registers_value_changed"]
@@ -9018,6 +9036,7 @@ class ContextCommand(GenericCommand):
             register_value = align_register(new_value)
             old_value = align_register(old_value or 0)
             value = align_address(register_value)
+            valid_pointer = is_valid_pointer(register_value)
             if register_value == old_value:
                 line += f"{Color.colorify(padreg, regname_color)}: "
             else:
@@ -9025,9 +9044,12 @@ class ContextCommand(GenericCommand):
             if new_value_type_flag:
                 line += f"{format_register_spaces(register_value)} "
             else:
-                addr = lookup_address(align_address(int(value)))
-                if addr.valid:
-                    line += f"{addr!s} "
+                addr = lookup_address(value) if valid_pointer else None
+                if addr is not None and addr.valid and register_value == value:
+                    addr_string = str(addr)
+                    addr_width = gef.arch.register_size * 2 + 2
+                    addr_padding = max(addr_width - len(format_address(value)), 0)
+                    line += f"{addr_string}{' ' * addr_padding} "
                 else:
                     line += f"{format_register_spaces(register_value)} "
 
@@ -10130,7 +10152,9 @@ class DereferenceCommand(GenericCommand):
 
         for regname in gef.arch.all_registers:
             regvalue = gef.arch.register(regname)
-            if current_address == align_address(regvalue):
+            if is_valid_pointer(regvalue) and current_address == align_address(
+                regvalue
+            ):
                 register_hints.append(regname)
 
         if register_hints:

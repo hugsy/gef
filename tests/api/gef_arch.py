@@ -29,7 +29,12 @@ class GefArchApi(RemoteGefUnitTestGeneric):
             "align_register(0xffffffff80001234), "
             "format_address(0xffffffff80001234), "
             "format_register_spaces(0xffffffff80001234).strip(), "
-            "gef.arch.all_registers), "
+            "gef.arch.all_registers, "
+            "MIPSN32.function_parameters, "
+            "(is_valid_pointer(0x80001234), "
+            "is_valid_pointer(0xffffffff80001234), "
+            "is_valid_pointer(0x1122334480001234), "
+            "is_valid_pointer(0xffffffff00401000))), "
             "setattr(gef, 'arch', old))[1])(gef.arch)"
         )
         assert result[:4] == (
@@ -40,6 +45,8 @@ class GefArchApi(RemoteGefUnitTestGeneric):
         )
         assert {"$a4", "$a5", "$a6", "$a7"} <= set(result[4])
         assert not {"$t4", "$t5", "$t6", "$t7"} & set(result[4])
+        assert result[5] == ("$a0", "$a1", "$a2", "$a3", "$a4", "$a5", "$a6", "$a7")
+        assert result[6] == (True, True, False, False)
 
     @pytest.mark.skipif(ARCH != "x86_64", reason=f"Skipped for {ARCH}")
     def test_api_gef_arch_x86_64(self):
