@@ -3,10 +3,10 @@
 """
 
 import pathlib
+
 import pytest
 
 from tests.base import RemoteGefUnitTestGeneric
-
 from tests.utils import (
     ARCH,
     IN_GITHUB_ACTIONS,
@@ -43,7 +43,7 @@ class GefMemoryApi(RemoteGefUnitTestGeneric):
         # Check output format
         lines = (gdb.execute("info proc mappings", to_string=True) or "").splitlines()
         assert len(lines) >= 5
-        assert all(map(lambda x: isinstance(x, str), lines))
+        assert all(isinstance(x, str) for x in lines)
         for line in lines[4:]:
             parts = [x.strip() for x in line.split()]
             start_addr = int(parts[0], 16)

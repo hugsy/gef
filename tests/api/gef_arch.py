@@ -5,7 +5,7 @@
 import pytest
 
 from tests.base import RemoteGefUnitTestGeneric
-from tests.utils import ARCH, is_64b, debug_target
+from tests.utils import ARCH, debug_target, is_64b
 
 
 class GefArchApi(RemoteGefUnitTestGeneric):

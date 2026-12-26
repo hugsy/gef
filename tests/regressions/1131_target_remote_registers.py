@@ -5,7 +5,7 @@ import tempfile
 import pytest
 
 from tests.base import RemoteGefUnitTestGeneric
-from tests.utils import OS, ARCH, get_random_port, qemuuser_session
+from tests.utils import ARCH, OS, get_random_port, qemuuser_session
 
 URL = "https://github.com/user-attachments/files/16913262/repr.zip"
 

@@ -2,35 +2,65 @@ name: "Notifications"
 
 on:
   issues:
-      types:
+    types:
       - opened
       - reopened
+
   push:
     branches:
       - main
 
-  pull_request:
+  pull_request_target: # zizmor: ignore[dangerous-triggers] no checkout, no PR data in `run:` steps
     types:
       - opened
       - closed
     branches:
       - main
 
-env:
-  DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+  # Note: like `pull_request`, this event does not get secrets for PRs from forks
+  pull_request_review:
+    types:
+      - submitted
+
+  # Fires for both issues and PRs, filtered below
+  issue_comment:
+    types:
+      - created
+
+permissions: {}
 
 jobs:
-  discord:
+  check:
+    if: github.repository_owner == 'hugsy'
     runs-on: ubuntu-latest
+    timeout-minutes: 1
+    outputs:
+      has_webhook: ${{ steps.webhook.outputs.configured }}
     steps:
-      - uses: actions/checkout@v6.0.1
-        with:
-          fetch-depth: 0
+      # Secrets can be unavailable (e.g. reviews on PRs from forks), skip notifying in that case
+      - name: Check Discord webhook
+        id: webhook
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+        run: |
+          if [ -n "${DISCORD_WEBHOOK}" ]; then
+            echo "configured=true" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::warning::DISCORD_WEBHOOK secret is not available, skipping notification"
+            echo "configured=false" >> "${GITHUB_OUTPUT}"
+          fi
 
+  discord:
+    needs: check
+    if: needs.check.outputs.has_webhook == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
       - name: Notify/Push
-        if: github.event_name == 'push' && github.repository_owner == 'hugsy'
-        uses: sarisia/actions-status-discord@v1.12
+        if: github.event_name == 'push'
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
         with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
           nodetail: true
           title: "[${{ github.repository }}] ${{ github.actor }} pushed to `${{ github.ref_name }}`"
           description: |
@@ -41,32 +71,76 @@ jobs:
             [Open Diff View](${{ github.event.compare }})
           color: 0x00ff00
           username: ${{ github.actor }} via GithubBot
-          avatar_url: ${{ github.actor.avatar_url }}
+          avatar_url: ${{ github.event.sender.avatar_url }}
 
       - name: Notify/Pull Request
-        if: github.event_name == 'pull_request'
-        uses: sarisia/actions-status-discord@v1.12
+        if: github.event_name == 'pull_request_target'
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
         with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
           nodetail: true
-          title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.action }} PR #${{ github.event.pull_request.number }}"
+          title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.pull_request.merged && 'merged' || github.event.action }} PR #${{ github.event.pull_request.number }}"
           description: |
-            **Title**: ${{ github.event.pull_request.title }}
-            ---
-            [Goto PR](${{ github.event.pull_request.html_url }})
-          color: 0x0000ff
+            **Status**: ${{ github.event.pull_request.merged && '🟣 Merged' || github.event.action == 'closed' && '🔴 Closed' || github.event.pull_request.draft && '📝 Opened as draft' || '🟢 Opened' }} by `${{ github.event.sender.login }}`
+            **Pull Request**: #${{ github.event.pull_request.number }} - ${{ github.event.pull_request.title }}
+            **Author**: `${{ github.event.pull_request.user.login }}`
+            **Branch**: `${{ github.event.pull_request.head.label }}` → `${{ github.event.pull_request.base.ref }}`
+            **Changes**: ${{ github.event.pull_request.commits }} commit(s), ${{ github.event.pull_request.changed_files }} file(s), +${{ github.event.pull_request.additions }}/-${{ github.event.pull_request.deletions }}
+            **Labels**: ${{ join(github.event.pull_request.labels.*.name, ', ') || '_none_' }}
+            [Open PR](${{ github.event.pull_request.html_url }}) · [Files changed](${{ github.event.pull_request.html_url }}/files)
+          color: ${{ github.event.pull_request.merged && '0x8957e5' || github.event.action == 'closed' && '0x808080' || '0x0000ff' }}
           username: ${{ github.actor }} via GithubBot
-          avatar_url: ${{ github.actor.avatar_url }}
+          avatar_url: ${{ github.event.sender.avatar_url }}
 
       - name: Notify/Issue
-        if: github.event_name == 'issues' &&  github.repository_owner == 'hugsy'
-        uses: sarisia/actions-status-discord@v1.12
+        if: github.event_name == 'issues'
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
         with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
           nodetail: true
-          title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.action}} issue #${{ github.event.issue.number }}"
+          title: "[${{ github.repository }}] ${{ github.actor }} ${{ github.event.action }} issue #${{ github.event.issue.number }}"
+          description: |
+            **Issue**: ${{ github.event.action == 'reopened' && '🔁 Reopened' || '🆕 Opened' }} by `${{ github.event.sender.login }}`
+            **Title**: #${{ github.event.issue.number }} - ${{ github.event.issue.title }}
+            **Author**: `${{ github.event.issue.user.login }}`
+            **Labels**: ${{ join(github.event.issue.labels.*.name, ', ') || '_none_' }}
+            **Comments**: ${{ github.event.issue.comments }}
+            [Open issue](${{ github.event.issue.html_url }})
+          color: ${{ github.event.action == 'reopened' && '0xffa500' || '0xff0000' }}
+          username: ${{ github.actor }} via GithubBot
+          avatar_url: ${{ github.event.sender.avatar_url }}
+
+      - name: Notify/Pull Request Review
+        if: github.event_name == 'pull_request_review'
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          nodetail: true
+          title: "[${{ github.repository }}] ${{ github.actor }} reviewed PR #${{ github.event.pull_request.number }}: ${{ github.event.review.state }}"
+          description: |
+            **Review**: ${{ github.event.review.state == 'approved' && '✅ Approved' || github.event.review.state == 'changes_requested' && '❌ Changes requested' || '💬 Commented' }} by `${{ github.event.review.user.login }}`
+            **Pull Request**: #${{ github.event.pull_request.number }} - ${{ github.event.pull_request.title }}
+            **Author**: `${{ github.event.pull_request.user.login }}`
+            **Branch**: `${{ github.event.pull_request.head.label }}` → `${{ github.event.pull_request.base.ref }}`
+            [Open review](${{ github.event.review.html_url }}) · [Open PR](${{ github.event.pull_request.html_url }})
+            ---
+            ${{ github.event.review.body && format('>>> {0}', github.event.review.body) || '_No review comment_' }}
+          color: ${{ github.event.review.state == 'approved' && '0x00ff00' || github.event.review.state == 'changes_requested' && '0xffa500' || '0x808080' }}
+          username: ${{ github.actor }} via GithubBot
+          avatar_url: ${{ github.event.sender.avatar_url }}
+
+      - name: Notify/Pull Request Comment
+        if: github.event_name == 'issue_comment' && github.event.issue.pull_request && github.event.comment.user.type != 'Bot'
+        uses: sarisia/actions-status-discord@6503b7955d5dbd166d3800b17ebdb5e0cb965443 # v1.17.1
+        with:
+          webhook: ${{ secrets.DISCORD_WEBHOOK }}
+          nodetail: true
+          title: "[${{ github.repository }}] ${{ github.actor }} commented on PR #${{ github.event.issue.number }}"
           description: |
             **Title**: ${{ github.event.issue.title }}
+            ${{ github.event.comment.body }}
             ---
-            [Goto issue](${{ github.event.issue.html_url }})
-          color: 0xff0000
+            [Goto comment](${{ github.event.comment.html_url }})
+          color: 0x00ffff
           username: ${{ github.actor }} via GithubBot
-          avatar_url: ${{ github.actor.avatar_url }}
+          avatar_url: ${{ github.event.sender.avatar_url }}

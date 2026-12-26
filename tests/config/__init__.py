@@ -3,9 +3,9 @@ Test GEF configuration parameters.
 """
 
 import pathlib
-from typing import List
 
 import pytest
+
 from tests.base import RemoteGefUnitTestGeneric
 from tests.utils import GEF_RIGHT_ARROW
 
@@ -25,7 +25,7 @@ class TestGefConfigUnit(RemoteGefUnitTestGeneric):
         gdb.execute(f"gef config context.show_opcodes_size {max_opcode_len}")
 
         gdb.execute("start")
-        lines: List[str] = gdb.execute("context", to_string=True).splitlines()[1:-1]
+        lines: list[str] = gdb.execute("context", to_string=True).splitlines()[1:-1]
         self.assertGreater(len(lines), 1)
 
         #
@@ -40,7 +40,7 @@ class TestGefConfigUnit(RemoteGefUnitTestGeneric):
             assert len(opcode) <= max_opcode_len * 2, (
                 f"Invalid length for {opcode=}: {len(opcode)}"
             )
-            assert all(map(lambda c: c in "0123456789abcdef", opcode))
+            assert all(c in "0123456789abcdef" for c in opcode)
 
     def test_config_hook_validator(self):
         """Check that a GefSetting hook can prevent setting a config."""

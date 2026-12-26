@@ -9,7 +9,9 @@ Open gef.py
 Search for **class NopCommand(GenericCommand)**, go to do_invoke method and insert:
 
 ```python
-import pdb; pdb.set_trace()
+import pdb
+
+pdb.set_trace()
 ```
 
 Open a gdb session -> start -> nop
@@ -71,7 +73,9 @@ import pydevd_pycharm
 Second, search for **class NopCommand(GenericCommand)**, go to do_invoke method and insert:
 
 ```python
-pydevd_pycharm.settrace('localhost', port=35747, stdoutToServer=True, stderrToServer=True)
+pydevd_pycharm.settrace(
+    "localhost", port=35747, stdoutToServer=True, stderrToServer=True
+)
 ```
 
 Open a gdb session -> start -> nop

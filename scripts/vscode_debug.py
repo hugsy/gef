@@ -1,4 +1,4 @@
-import debugpy
+import debugpy  # ty: ignore[import-not-found]
 
 DEBUGPY_PORT = 5678
 debugpy.listen(DEBUGPY_PORT)

@@ -15,6 +15,7 @@ import datetime
 import os
 import pathlib
 import subprocess
+import sys
 import tempfile
 
 import requests
@@ -37,7 +38,6 @@ GITHUB_NEW_TOKEN_URL = "https://github.com/settings/personal-access-tokens/new"
 def dbg(x: str):
     if DEBUG:
         print(x)
-    return
 
 
 def shell(x: str) -> str:
@@ -204,7 +204,7 @@ if __name__ == "__main__":
 
     if not test_token(args):
         dbg("The GITHUB_TOKEN is not valid")
-        exit(1)
+        sys.exit(1)
 
     generate_changelog(args)
-    exit(0)
+    sys.exit(0)
