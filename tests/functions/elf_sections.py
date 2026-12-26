@@ -4,8 +4,8 @@ GDB function test module for ELF section convenience functions
 
 import pytest
 
-from tests.utils import ERROR_INACTIVE_SESSION_MESSAGE, debug_target, is_64b
 from tests.base import RemoteGefUnitTestGeneric
+from tests.utils import ERROR_INACTIVE_SESSION_MESSAGE, debug_target, is_64b
 
 
 class ElfSectionGdbFunction(RemoteGefUnitTestGeneric):

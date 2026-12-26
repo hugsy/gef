@@ -1,2 +1,18 @@
 [lint.per-file-ignores]
-"gef.py" = ["E701"]
+"gef.py" = [
+    # E701: compact one-line statements are used on purpose
+    "E701",
+    # BLE001/S110/S112: GEF must never crash GDB, so broad exception catching is deliberate
+    "BLE001", "S110", "S112",
+    # RUF012: commands/architectures are declared with mutable class attributes (`_aliases_`, `flags_table`, ...)
+    "RUF012"
+]
+
+"tests/**" = [
+    # B017: exceptions raised in the debuggee GDB are proxied through RPyC
+    "B017"
+]
+
+"tests/regressions/1131_target_remote_registers.py" = ["N999"]
+"tests/utils.py" = ["BLE001"]
+"scripts/vscode_debug.py" = ["T100"]

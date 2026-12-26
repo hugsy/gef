@@ -6,3 +6,5 @@
 *.gif diff=none binary
 *.svg diff=none binary
 *.webp diff=none binary
+# collapse generated api file
+docs/api/gef.md linguist-generated
