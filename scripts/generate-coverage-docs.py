@@ -1,7 +1,6 @@
 #!/usr/bin/env python3.10
 
 import os
-import re
 import shutil
 import subprocess
 import tempfile
@@ -12,28 +11,15 @@ TESTS_PATH = GEF_ROOT / "tests"
 OUTPUT_PATH = GEF_ROOT / "docs" / "coverage"
 
 
-def gdb_python_version() -> str:
-    result = subprocess.run(
-        [
-            "gdb",
-            "-q",
-            "-nx",
-            "-batch",
-            "-ex",
-            "pi print(f'{sys.version_info.major}.{sys.version_info.minor}', end='')",
-        ],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    match = re.search(r"(?m)^(\d+\.\d+)\s*$", result.stdout)
-    if match is None:
-        raise RuntimeError(f"Could not determine GDB's Python version: {result.stdout}")
-    return match.group(1)
+def get_gdb_python_version() -> str:
+    py_cmd = "pi print('.'.join(map(str, sys.version_info[:2])))"
+    res = subprocess.check_output(["gdb", "-q", "-nx", "-ex", py_cmd, "-ex", "quit"])
+    return res.decode().strip()
 
 
 def main() -> None:
-    version = gdb_python_version()
+    version = get_gdb_python_version()
+    assert version
     python_executable = shutil.which(f"python{version}")
     if python_executable is None:
         raise FileNotFoundError(
