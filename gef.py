@@ -8433,7 +8433,7 @@ class DetailRegistersCommand(GenericCommand):
                     value_size = gef.arch.register_size
                 fmt = f"{endian}{'I' if value_size == 4 else 'Q'}"
                 val = gef_pystring(struct.pack(fmt, value_to_pack))
-                if all([_ in charset for _ in val]):
+                if all(_ in charset for _ in val):
                     line += f' ("{Color.colorify(val, string_color)}"?)'
             except ValueError:
                 pass
