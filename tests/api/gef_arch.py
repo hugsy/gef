@@ -21,6 +21,33 @@ class GefArchApi(RemoteGefUnitTestGeneric):
         else:
             self.assertEqual(self._gef.arch.ptrsize, 4)
 
+    def test_api_gef_arch_mipsn32_widths(self):
+        result = self._conn.root.eval(
+            "(lambda old: ("
+            "setattr(gef, 'arch', MIPSN32()), "
+            "(align_address(0xffffffff80001234), "
+            "align_register(0xffffffff80001234), "
+            "format_address(0xffffffff80001234), "
+            "format_register_spaces(0xffffffff80001234).strip(), "
+            "gef.arch.all_registers, "
+            "MIPSN32.function_parameters, "
+            "(is_valid_pointer(0x80001234), "
+            "is_valid_pointer(0xffffffff80001234), "
+            "is_valid_pointer(0x1122334480001234), "
+            "is_valid_pointer(0xffffffff00401000))), "
+            "setattr(gef, 'arch', old))[1])(gef.arch)"
+        )
+        assert result[:4] == (
+            0x80001234,
+            0xFFFFFFFF80001234,
+            "0x80001234",
+            "0xffffffff80001234",
+        )
+        assert {"$a4", "$a5", "$a6", "$a7"} <= set(result[4])
+        assert not {"$t4", "$t5", "$t6", "$t7"} & set(result[4])
+        assert result[5] == ("$a0", "$a1", "$a2", "$a3", "$a4", "$a5", "$a6", "$a7")
+        assert result[6] == (True, True, False, False)
+
     @pytest.mark.skipif(ARCH != "x86_64", reason=f"Skipped for {ARCH}")
     def test_api_gef_arch_x86_64(self):
         arch = self._gef.arch
